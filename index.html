@@ -104,6 +104,7 @@ function load(){
   var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}
   if(!D.cfg.gerant)D.cfg.gerant={nom:'',pct:10};
   migrateTypes();
+  D.abos.forEach(function(a){a.siteId='';});
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(D));}
@@ -196,8 +197,8 @@ function soldeAgent(siteId){
   D.versements.forEach(function(v){if(v.siteId===siteId)paid+=v.montant;});
   return due-paid;
 }
-function latestAbo(siteId){
-  var l=D.abos.filter(function(a){return a.siteId===siteId;}).sort(function(a,b){return a.dateExpiration<b.dateExpiration?1:-1;});
+function latestAbo(){
+  var l=D.abos.slice().sort(function(a,b){return a.dateExpiration<b.dateExpiration?1:-1;});
   return l[0]||null;
 }
 function aboTag(a){
@@ -213,15 +214,13 @@ function aboTag(a){
 /* ---------- Alertes ---------- */
 function alerts(){
   var al=[];
-  var ids=D.sites.map(function(s){return s.id;});
-  if(D.abos.some(function(a){return a.siteId==='';}))ids.push('');
-  ids.forEach(function(id){
-    var a=latestAbo(id);if(!a)return;
-    var d=daysUntil(a.dateExpiration),n=esc(siteName(id));
-    if(d<0)al.push('<div class="alert a-red">🌐 <b>'+n+'</b> : internet expiré depuis le '+dfr(a.dateExpiration)+'</div>');
-    else if(d<=3)al.push('<div class="alert a-red">🌐 <b>'+n+'</b> : internet expire '+(d===0?'aujourd\'hui':'dans '+d+' jour'+(d>1?'s':''))+' ('+dfr(a.dateExpiration)+')</div>');
-    else if(d<=7)al.push('<div class="alert a-org">🌐 <b>'+n+'</b> : internet expire dans '+d+' jours ('+dfr(a.dateExpiration)+')</div>');
-  });
+  var a=latestAbo();
+  if(a){
+    var d=daysUntil(a.dateExpiration);
+    if(d<0)al.push('<div class="alert a-red">🌐 Internet expiré depuis le '+dfr(a.dateExpiration)+'</div>');
+    else if(d<=3)al.push('<div class="alert a-red">🌐 Internet expire '+(d===0?'aujourd\'hui':'dans '+d+' jour'+(d>1?'s':''))+' ('+dfr(a.dateExpiration)+')</div>');
+    else if(d<=7)al.push('<div class="alert a-org">🌐 Internet expire dans '+d+' jours ('+dfr(a.dateExpiration)+')</div>');
+  }
   D.sites.forEach(function(s){
     var c=compute(s.id);
     c.types.forEach(function(t){
@@ -247,7 +246,6 @@ function monthReport(m){
     var c=compute(s.id),r={site:s,recette:0,com:0,vendus:0,abo:0,dep:0,verse:0,momo:0,frais:0};
     c.counts.forEach(function(x){if(x.c.mois===m){r.recette+=x.recette;r.com+=x.com;r.vendus+=x.vendus;}});
     D.momo.forEach(function(e){if(e.siteId===s.id&&e.mois===m){var t=momoTot(e);r.momo+=t;r.frais+=momoFee(e);r.recette+=t;r.vendus+=momoQte(e);}});
-    D.abos.forEach(function(a){if(a.siteId===s.id&&a.datePaiement.slice(0,7)===m)r.abo+=a.montant;});
     D.depenses.forEach(function(d){if(d.siteId===s.id&&d.date.slice(0,7)===m)r.dep+=d.montant;});
     D.versements.forEach(function(v){if(v.siteId===s.id&&v.date.slice(0,7)===m)r.verse+=v.montant;});
     r.benef=r.recette-r.com-r.frais-r.abo-r.dep;
@@ -257,7 +255,7 @@ function monthReport(m){
   var g={abo:0,dep:0,momo:0,frais:0};
   D.momo.forEach(function(e){if(e.siteId===''&&e.mois===m){var t=momoTot(e);g.momo+=t;g.frais+=momoFee(e);tot.vendus+=momoQte(e);}});
   tot.momo+=g.momo;tot.frais+=g.frais;tot.recette+=g.momo;
-  D.abos.forEach(function(a){if(a.siteId===''&&a.datePaiement.slice(0,7)===m)g.abo+=a.montant;});
+  D.abos.forEach(function(a){if(a.datePaiement.slice(0,7)===m)g.abo+=a.montant;});
   D.depenses.forEach(function(d){if(d.siteId===''&&d.date.slice(0,7)===m)g.dep+=d.montant;});
   tot.abo+=g.abo;tot.dep+=g.dep;
   tot.avant=tot.recette-tot.com-tot.frais-tot.abo-tot.dep;
@@ -278,7 +276,6 @@ function reportText(m){
     if(x.momo)L.push('    dont Mobile Money : '+F(x.momo));
     L.push('  Commission agent : '+F(x.com));
     if(x.frais)L.push('  Frais Mobile Money : '+F(x.frais));
-    if(x.abo)L.push('  Abonnement internet : '+F(x.abo));
     if(x.dep)L.push('  Dépenses : '+F(x.dep));
     L.push('  Bénéfice du site : '+F(x.benef));
     L.push('');
@@ -289,7 +286,7 @@ function reportText(m){
   if(r.tot.momo)L.push('    dont Mobile Money : '+F(r.tot.momo));
   L.push('  Commissions agents : '+F(r.tot.com));
   if(r.tot.frais)L.push('  Frais Mobile Money : '+F(r.tot.frais));
-  L.push('  Abonnements : '+F(r.tot.abo));
+  L.push('  Internet : '+F(r.tot.abo));
   L.push('  Dépenses : '+F(r.tot.dep));
   L.push('  Bénéfice avant gérant : '+F(r.tot.avant));
   L.push('  Part du gérant'+(D.cfg.gerant.nom?' ('+D.cfg.gerant.nom+')':'')+' '+r.tot.gerantPct+' % : '+F(r.tot.gerant));
@@ -321,6 +318,20 @@ function vHome(){
   var m=today().slice(0,7),r=monthReport(m),pm=prevMonth(m),rp=monthReport(pm);
   h+='<div class="card"><h2>'+cap(mfr(m))+'</h2><div class="grid2"><div><div class="mu">Recette</div><div class="big">'+F(r.tot.recette)+'</div></div><div><div class="mu">Bénéfice net</div><div class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</div></div></div>';
   h+='<div class="mu" style="margin-top:8px">'+cap(mfr(pm))+' : recette '+F(rp.tot.recette)+' · bénéfice net '+F(rp.tot.benef)+'</div></div>';
+  var ab=latestAbo();
+  h+='<div class="card"><h2>🌐 Internet '+aboTag(ab)+'</h2>';
+  if(ab){
+    h+='<div class="row"><span>'+esc(ab.fournisseur||'Abonnement')+'</span><b>'+F(ab.montant)+'</b></div>';
+    h+='<div class="row"><span>Expire le</span><b>'+dfr(ab.dateExpiration)+'</b></div>';
+    h+='<div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="App.formAbo()">Renouveler</button><button class="btn sm sec" onclick="App.calendar('+q(ab.id)+')">📅 Rappel</button></div>';
+    var hist=D.abos.slice().sort(function(a,b){return a.datePaiement<b.datePaiement?1:-1;});
+    {
+      h+='<details style="margin-top:6px"><summary class="mu" style="padding:6px 0">Historique des paiements ('+hist.length+') ›</summary><div class="inner">';
+      hist.slice(0,24).forEach(function(a){h+='<div class="row"><div>Payé le '+dfr(a.datePaiement)+'<div class="mu">'+esc(a.fournisseur||'')+' · jusqu\'au '+dfr(a.dateExpiration)+'</div></div><div class="r"><b>'+F(a.montant)+'</b> <button class="btn sm gry" onclick="App.del(\'abos\','+q(a.id)+')">✕</button></div></div>';});
+      h+='</div></details>';
+    }
+  }else h+='<div class="mu">Aucun abonnement enregistré.</div><button class="btn sm" style="margin-top:8px" onclick="App.formAbo()">+ Enregistrer un paiement</button>';
+  h+='</div>';
   var mmL=D.momo.filter(function(e){return e.mois===m||e.mois===pm;}).sort(function(a,b){return a.mois<b.mois?1:-1;});
   h+='<div class="card"><h2>📱 Mobile Money <button class="btn sm sec" onclick="App.formMomo()">+ Saisir</button></h2>';
   if(!mmL.length)h+='<div class="mu">Aucune vente Mobile Money pour '+mfr(pm)+' ou '+mfr(m)+'.</div>';
@@ -340,18 +351,17 @@ function vSites(){
   var h='<button class="btn full" style="margin-bottom:12px" onclick="App.formSite()">+ Ajouter un site</button>';
   if(!D.sites.length)return h+'<div class="card empty">Aucun site pour le moment.</div>';
   D.sites.forEach(function(s){
-    var st=stockTotal(s.id),a=latestAbo(s.id);
-    h+='<div class="card tap" onclick="App.openSite('+q(s.id)+')"><h2>'+esc(s.nom)+' '+aboTag(a)+'</h2><div class="mu">'+fmt(st)+' tickets en stock'+(s.agent?' · Agent : '+esc(s.agent):'')+'</div></div>';
+    var st=stockTotal(s.id);
+    h+='<div class="card tap" onclick="App.openSite('+q(s.id)+')"><h2>'+esc(s.nom)+'</h2><div class="mu">'+fmt(st)+' tickets en stock'+(s.agent?' · Agent : '+esc(s.agent):'')+'</div></div>';
   });
   return h;
 }
 function vSite(id){
-  var s=site(id),c=compute(id),sol=soldeAgent(id),ab=latestAbo(id),h='';
+  var s=site(id),c=compute(id),sol=soldeAgent(id),h='';
   h+='<div class="grid2" style="margin-bottom:12px">';
   h+='<button class="btn" onclick="App.formComptage('+q(id)+')">🧮 Comptage</button>';
   h+='<button class="btn sec" onclick="App.formAjout('+q(id)+')">+ Tickets</button>';
-  h+='<button class="btn sec" onclick="App.formVersement('+q(id)+')">💵 Versement</button>';
-  h+='<button class="btn sec" onclick="App.formAbo('+q(id)+')">🌐 Abonnement</button>';
+  h+='<button class="btn sec" style="grid-column:1/3" onclick="App.formVersement('+q(id)+')">💵 Versement de l\'agent</button>';
   h+='</div>';
   // Stock
   h+='<div class="card"><h2>Stock actuel</h2>';
@@ -371,14 +381,6 @@ function vSite(id){
   h+='<div class="row"><span>Commission</span><b>'+s.com+' %</b></div>';
   if(sol<0)h+='<div class="row"><span>Vous devez à l\'agent</span><b>'+F(-sol)+'</b></div></div>';
   else h+='<div class="row"><span>Reste à verser par l\'agent</span><b'+(sol>0?' class="neg"':'')+'>'+F(sol)+'</b></div></div>';
-  // Abonnement
-  h+='<div class="card"><h2>Internet '+aboTag(ab)+'</h2>';
-  if(ab){
-    h+='<div class="row"><span>'+esc(ab.fournisseur||'Abonnement')+'</span><b>'+F(ab.montant)+'</b></div>';
-    h+='<div class="row"><span>Expire le</span><b>'+dfr(ab.dateExpiration)+'</b></div>';
-    h+='<div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="App.formAbo('+q(id)+')">Renouveler</button><button class="btn sm sec" onclick="App.calendar('+q(ab.id)+')">📅 Rappel calendrier</button></div>';
-  }else h+='<div class="mu">Aucun abonnement enregistré pour ce site.</div>';
-  h+='</div>';
   // Comptages
   h+='<div class="card"><h2>Comptages</h2>';
   if(!c.counts.length)h+='<div class="mu">Aucun comptage. Ajoutez vos tickets puis faites un comptage en fin de mois.</div>';
@@ -402,13 +404,6 @@ function vSite(id){
   if(!vs.length)h+='<div class="mu">Aucun versement.</div>';
   vs.slice(0,30).forEach(function(v){h+='<div class="row"><div>'+dfr(v.date)+(v.note?'<div class="mu">'+esc(v.note)+'</div>':'')+'</div><div class="r"><b>'+F(v.montant)+'</b> <button class="btn sm gry" onclick="App.del(\'versements\','+q(v.id)+')">✕</button></div></div>';});
   h+='</div>';
-  // Historique abonnements
-  var abs=D.abos.filter(function(a){return a.siteId===id;}).sort(function(a,b){return a.datePaiement<b.datePaiement?1:-1;});
-  if(abs.length){
-    h+='<div class="card"><h2>Historique internet</h2>';
-    abs.forEach(function(a){h+='<div class="row"><div>Payé le '+dfr(a.datePaiement)+'<div class="mu">'+esc(a.fournisseur||'')+' · jusqu\'au '+dfr(a.dateExpiration)+'</div></div><div class="r"><b>'+F(a.montant)+'</b> <button class="btn sm gry" onclick="App.del(\'abos\','+q(a.id)+')">✕</button></div></div>';});
-    h+='</div>';
-  }
   h+='<button class="btn red full" onclick="App.delSite('+q(id)+')">Supprimer le site</button>';
   return h;
 }
@@ -437,7 +432,7 @@ function vRap(){
   h+='<div class="row"><span>Recette</span><b>'+F(r.tot.recette)+'</b></div>';
   if(r.tot.momo)h+='<div class="row"><span class="mu">dont Mobile Money</span><span class="mu">'+F(r.tot.momo)+'</span></div>';
   h+='<div class="row"><span>Commissions agents</span><span>'+M(r.tot.com)+'</span></div>';
-  h+='<div class="row"><span>Abonnements internet</span><span>'+M(r.tot.abo)+'</span></div>';
+  h+='<div class="row"><span>Internet (tous les sites)</span><span>'+M(r.tot.abo)+'</span></div>';
   h+='<div class="row"><span>Dépenses</span><span>'+M(r.tot.dep)+'</span></div>';
   if(r.tot.frais)h+='<div class="row"><span>Frais Mobile Money</span><span>'+M(r.tot.frais)+'</span></div>';
   h+='<div class="row"><span>Bénéfice avant gérant</span><b>'+F(r.tot.avant)+'</b></div>';
@@ -450,13 +445,12 @@ function vRap(){
     h+='<div class="row"><span>Recette</span><span>'+F(x.recette)+'</span></div>';
     if(x.momo)h+='<div class="row"><span class="mu">dont Mobile Money</span><span class="mu">'+F(x.momo)+'</span></div>';
     h+='<div class="row"><span>Commission</span><span>'+M(x.com)+'</span></div>';
-    h+='<div class="row"><span>Internet</span><span>'+M(x.abo)+'</span></div>';
     h+='<div class="row"><span>Dépenses</span><span>'+M(x.dep)+'</span></div>';
     if(x.frais)h+='<div class="row"><span>Frais Mobile Money</span><span>'+M(x.frais)+'</span></div>';
     h+='<div class="row"><span class="mu">Versé par l\'agent ce mois</span><span class="mu">'+F(x.verse)+'</span></div></div>';
   });
   if(r.g.abo||r.g.dep||r.g.momo)h+='<div class="card"><h2>Général</h2>'+(r.g.momo?'<div class="row"><span>Mobile Money</span><span>'+F(r.g.momo)+'</span></div>':'')+(r.g.frais?'<div class="row"><span>Frais Mobile Money</span><span>'+M(r.g.frais)+'</span></div>':'')+'<div class="row"><span>Internet</span><span>'+M(r.g.abo)+'</span></div><div class="row"><span>Dépenses</span><span>'+M(r.g.dep)+'</span></div></div>';
-  h+='<div class="hint" style="padding:0 4px">La recette compte les comptages et le Mobile Money enregistrés pour ce mois. L\'internet et les dépenses comptent selon leur date de paiement. Le gérant touche sa part sur le bénéfice total, seulement s\'il est positif.</div>';
+  h+='<div class="hint" style="padding:0 4px">La recette compte les comptages et le Mobile Money enregistrés pour ce mois. Le bénéfice par site ne compte pas l\'internet, payé pour tous les sites. L\'internet et les dépenses comptent selon leur date de paiement. Le gérant touche sa part sur le bénéfice total, seulement s\'il est positif.</div>';
   return h;
 }
 function vReg(){
@@ -628,11 +622,10 @@ function saveVersement(siteId){
   D.versements.push({id:uid(),siteId:siteId,date:val('f_date')||today(),montant:mt,note:val('f_note').trim()});
   save();close();render();toast('Versement enregistré');
 }
-function formAbo(siteId){
-  var last=latestAbo(siteId),t=today();
+function formAbo(){
+  var last=latestAbo(),t=today();
   var start=(last&&last.dateExpiration>t)?last.dateExpiration:t;
-  var h='<h3>Abonnement internet</h3>';
-  h+='<label>Site</label><select id="f_site">'+siteOptions(siteId,true)+'</select>';
+  var h='<h3>Abonnement internet</h3><div class="mu">Pour tous les sites</div>';
   h+='<label>Fournisseur / forfait</label><input id="f_four" value="'+esc(last?last.fournisseur:'')+'" placeholder="ex. Togocom 100 Go">';
   h+='<label>Montant payé (F CFA)</label><input id="f_mt" type="number" inputmode="numeric" value="'+(last?last.montant:'')+'">';
   h+='<label>Date de paiement</label><input id="f_dp" type="date" value="'+t+'">';
@@ -648,9 +641,9 @@ function saveAbo(){
   if(isNaN(mt)||mt<0)return alert('Montant invalide.');
   if(!dp||!de)return alert('Indiquez les dates.');
   if(de<dp)return alert('La date de fin est avant la date de paiement.');
-  var a={id:uid(),siteId:val('f_site'),fournisseur:val('f_four').trim(),montant:mt,datePaiement:dp,dateExpiration:de};
+  var a={id:uid(),siteId:'',fournisseur:val('f_four').trim(),montant:mt,datePaiement:dp,dateExpiration:de};
   D.abos.push(a);save();render();
-  open('<h3>Abonnement enregistré ✅</h3><div class="mu">'+esc(siteName(a.siteId))+' · jusqu\'au '+dfr(de)+'</div><p>Voulez-vous un rappel dans le Calendrier de l\'iPhone ? Il vous préviendra 3 jours avant, puis la veille.</p><button class="btn full" onclick="App.calendar('+q(a.id)+')">📅 Ajouter au calendrier</button><button class="btn gry full" style="margin-top:8px" onclick="App.close()">Plus tard</button>');
+  open('<h3>Abonnement enregistré ✅</h3><div class="mu">Valable jusqu\'au '+dfr(de)+'</div><p>Voulez-vous un rappel dans le Calendrier de l\'iPhone ? Il vous préviendra 3 jours avant, puis la veille.</p><button class="btn full" onclick="App.calendar('+q(a.id)+')">📅 Ajouter au calendrier</button><button class="btn gry full" style="margin-top:8px" onclick="App.close()">Plus tard</button>');
 }
 function formDep(){
   var h='<h3>Nouvelle dépense</h3>';
@@ -770,7 +763,7 @@ function doImport(inp){
       var x=JSON.parse(rd.result);
       if(!x||!Array.isArray(x.sites)||!Array.isArray(x.comptages))throw new Error('format');
       if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+x.sites.length+' site(s)) ?'))return;
-      D=x;var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}if(!D.cfg.gerant)D.cfg.gerant={nom:'',pct:10};migrateTypes();
+      D=x;var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}if(!D.cfg.gerant)D.cfg.gerant={nom:'',pct:10};migrateTypes();D.abos.forEach(function(a){a.siteId='';});
       save();S.site=null;S.tab='home';render();toast('Données restaurées');
     }catch(e){alert('Ce fichier n\'est pas une sauvegarde Wifi Zone valide.');}
     inp.value='';
@@ -779,7 +772,7 @@ function doImport(inp){
 }
 function calendar(aboId){
   var a=null;D.abos.forEach(function(x){if(x.id===aboId)a=x;});if(!a)return;
-  var n=siteName(a.siteId),dt=a.dateExpiration.replace(/-/g,''),end=addDays(a.dateExpiration,1).replace(/-/g,'');
+  var n='Wifi Zone',dt=a.dateExpiration.replace(/-/g,''),end=addDays(a.dateExpiration,1).replace(/-/g,'');
   var stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
   var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//WifiZone//FR','CALSCALE:GREGORIAN','BEGIN:VEVENT',
     'UID:'+a.id+'@wifizone','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+dt,'DTEND;VALUE=DATE:'+end,
