@@ -98,10 +98,12 @@ var MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','se
 var CATS=['Électricité','Réparation','Matériel','Transport','Loyer','Autre'];
 
 /* ---------- Données ---------- */
-function blank(){return {v:1,sites:[],types:[],ajouts:[],comptages:[],abos:[],depenses:[],versements:[],cfg:{lastBackup:null}};}
+function blank(){return {v:1,sites:[],types:[],ajouts:[],comptages:[],abos:[],depenses:[],versements:[],momo:[],cfg:{lastBackup:null,gerant:{nom:'',pct:10}}};}
 function load(){
   try{var r=localStorage.getItem(KEY);D=r?JSON.parse(r):blank();}catch(e){D=blank();}
   var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}
+  if(!D.cfg.gerant)D.cfg.gerant={nom:'',pct:10};
+  migrateTypes();
 }
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(D));}
@@ -134,7 +136,25 @@ function site(id){for(var i=0;i<D.sites.length;i++)if(D.sites[i].id===id)return 
 function siteName(id){if(!id)return 'Général';var s=site(id);return s?s.nom:'(site supprimé)';}
 function typeOf(id){for(var i=0;i<D.types.length;i++)if(D.types[i].id===id)return D.types[i];return null;}
 function typeLabel(t,prix){var p=prix!=null?prix:t.prix;return F(p)+(t.duree?' · '+esc(t.duree):'');}
-function typesOf(siteId){return D.types.filter(function(t){return t.siteId===siteId;}).sort(function(a,b){return a.prix-b.prix;});}
+function typesOf(){return D.types.slice().sort(function(a,b){return a.prix-b.prix||String(a.duree).localeCompare(String(b.duree));});}
+/* Ancienne version : types par site -> types communs (fusion par prix + durée) */
+function migrateTypes(){
+  if(!D.types.some(function(t){return t.siteId!==undefined;}))return;
+  var canon={},map={},out=[];
+  D.types.forEach(function(t){
+    var k=t.prix+'|'+String(t.duree||'').trim().toLowerCase();
+    if(!canon[k]){canon[k]={id:t.id,prix:t.prix,duree:t.duree||'',seuil:t.seuil||0};out.push(canon[k]);}
+    else canon[k].seuil=Math.max(canon[k].seuil,t.seuil||0);
+    map[t.id]=canon[k].id;
+  });
+  D.ajouts.forEach(function(a){if(map[a.typeId])a.typeId=map[a.typeId];});
+  D.comptages.forEach(function(c){
+    var r={},p={};
+    for(var id in (c.restes||{})){var n=map[id]||id;r[n]=(r[n]||0)+c.restes[id];if(c.prix&&c.prix[id]!=null)p[n]=c.prix[id];}
+    c.restes=r;c.prix=p;
+  });
+  D.types=out;save();
+}
 function key(o){return o.date+'|'+(10000000000000+o.ts);}
 function byKey(a,b){var x=key(a),y=key(b);return x<y?-1:(x>y?1:0);}
 
@@ -167,6 +187,9 @@ function compute(siteId){
   return {counts:out,stock:stock,rest:rest,pending:pending,types:types};
 }
 function stockTotal(siteId){var c=compute(siteId),s=0;for(var k in c.stock)s+=c.stock[k];return s;}
+function momoTot(m){var t=0;m.lignes.forEach(function(l){t+=l.prix*l.qte;});return t;}
+function momoQte(m){var t=0;m.lignes.forEach(function(l){t+=l.qte;});return t;}
+function momoFee(m){return Math.round(momoTot(m)*(m.pct||0)/100);}
 function soldeAgent(siteId){
   var c=compute(siteId),due=0,paid=0;
   c.counts.forEach(function(x){due+=x.net;});
@@ -202,7 +225,7 @@ function alerts(){
   D.sites.forEach(function(s){
     var c=compute(s.id);
     c.types.forEach(function(t){
-      if(t.seuil>0&&c.stock[t.id]<=t.seuil)al.push('<div class="alert a-org">🎫 <b>'+esc(s.nom)+'</b> : plus que '+c.stock[t.id]+' tickets à '+typeLabel(t)+'</div>');
+      if(t.seuil>0&&c.stock[t.id]<=t.seuil&&D.ajouts.some(function(x){return x.siteId===s.id&&x.typeId===t.id;}))al.push('<div class="alert a-org">🎫 <b>'+esc(s.nom)+'</b> : plus que '+c.stock[t.id]+' tickets à '+typeLabel(t)+'</div>');
     });
     var last=c.counts[c.counts.length-1];
     if(last&&last.anomalie)al.push('<div class="alert a-red">⚠️ <b>'+esc(s.nom)+'</b> : le dernier comptage contient plus de tickets que prévu. Vérifiez les ajouts.</div>');
@@ -219,22 +242,29 @@ function alerts(){
 
 /* ---------- Rapport mensuel ---------- */
 function monthReport(m){
-  var rows=[],tot={recette:0,com:0,abo:0,dep:0,benef:0,vendus:0,verse:0};
+  var rows=[],tot={recette:0,com:0,abo:0,dep:0,benef:0,vendus:0,verse:0,momo:0,frais:0};
   D.sites.forEach(function(s){
-    var c=compute(s.id),r={site:s,recette:0,com:0,vendus:0,abo:0,dep:0,verse:0};
+    var c=compute(s.id),r={site:s,recette:0,com:0,vendus:0,abo:0,dep:0,verse:0,momo:0,frais:0};
     c.counts.forEach(function(x){if(x.c.mois===m){r.recette+=x.recette;r.com+=x.com;r.vendus+=x.vendus;}});
+    D.momo.forEach(function(e){if(e.siteId===s.id&&e.mois===m){var t=momoTot(e);r.momo+=t;r.frais+=momoFee(e);r.recette+=t;r.vendus+=momoQte(e);}});
     D.abos.forEach(function(a){if(a.siteId===s.id&&a.datePaiement.slice(0,7)===m)r.abo+=a.montant;});
     D.depenses.forEach(function(d){if(d.siteId===s.id&&d.date.slice(0,7)===m)r.dep+=d.montant;});
     D.versements.forEach(function(v){if(v.siteId===s.id&&v.date.slice(0,7)===m)r.verse+=v.montant;});
-    r.benef=r.recette-r.com-r.abo-r.dep;
+    r.benef=r.recette-r.com-r.frais-r.abo-r.dep;
     rows.push(r);
-    ['recette','com','abo','dep','vendus','verse'].forEach(function(k){tot[k]+=r[k];});
+    ['recette','com','abo','dep','vendus','verse','momo','frais'].forEach(function(k){tot[k]+=r[k];});
   });
-  var g={abo:0,dep:0};
+  var g={abo:0,dep:0,momo:0,frais:0};
+  D.momo.forEach(function(e){if(e.siteId===''&&e.mois===m){var t=momoTot(e);g.momo+=t;g.frais+=momoFee(e);tot.vendus+=momoQte(e);}});
+  tot.momo+=g.momo;tot.frais+=g.frais;tot.recette+=g.momo;
   D.abos.forEach(function(a){if(a.siteId===''&&a.datePaiement.slice(0,7)===m)g.abo+=a.montant;});
   D.depenses.forEach(function(d){if(d.siteId===''&&d.date.slice(0,7)===m)g.dep+=d.montant;});
   tot.abo+=g.abo;tot.dep+=g.dep;
-  tot.benef=tot.recette-tot.com-tot.abo-tot.dep;
+  tot.avant=tot.recette-tot.com-tot.frais-tot.abo-tot.dep;
+  var ge=D.cfg.gerant||{nom:'',pct:10};
+  tot.gerantPct=ge.pct||0;
+  tot.gerant=tot.avant>0?Math.round(tot.avant*tot.gerantPct/100):0;
+  tot.benef=tot.avant-tot.gerant;
   return {rows:rows,g:g,tot:tot};
 }
 function reportText(m){
@@ -245,19 +275,25 @@ function reportText(m){
     L.push('▪️ '+x.site.nom);
     L.push('  Tickets vendus : '+fmt(x.vendus));
     L.push('  Recette : '+F(x.recette));
+    if(x.momo)L.push('    dont Mobile Money : '+F(x.momo));
     L.push('  Commission agent : '+F(x.com));
+    if(x.frais)L.push('  Frais Mobile Money : '+F(x.frais));
     if(x.abo)L.push('  Abonnement internet : '+F(x.abo));
     if(x.dep)L.push('  Dépenses : '+F(x.dep));
-    L.push('  Bénéfice : '+F(x.benef));
+    L.push('  Bénéfice du site : '+F(x.benef));
     L.push('');
   });
-  if(r.g.abo||r.g.dep){L.push('▪️ Général');if(r.g.abo)L.push('  Abonnements : '+F(r.g.abo));if(r.g.dep)L.push('  Dépenses : '+F(r.g.dep));L.push('');}
+  if(r.g.abo||r.g.dep||r.g.momo){L.push('▪️ Général');if(r.g.momo)L.push('  Mobile Money : '+F(r.g.momo));if(r.g.frais)L.push('  Frais Mobile Money : '+F(r.g.frais));if(r.g.abo)L.push('  Abonnements : '+F(r.g.abo));if(r.g.dep)L.push('  Dépenses : '+F(r.g.dep));L.push('');}
   L.push('TOTAL');
   L.push('  Recette : '+F(r.tot.recette));
-  L.push('  Commissions : '+F(r.tot.com));
+  if(r.tot.momo)L.push('    dont Mobile Money : '+F(r.tot.momo));
+  L.push('  Commissions agents : '+F(r.tot.com));
+  if(r.tot.frais)L.push('  Frais Mobile Money : '+F(r.tot.frais));
   L.push('  Abonnements : '+F(r.tot.abo));
   L.push('  Dépenses : '+F(r.tot.dep));
-  L.push('  BÉNÉFICE : '+F(r.tot.benef));
+  L.push('  Bénéfice avant gérant : '+F(r.tot.avant));
+  L.push('  Part du gérant'+(D.cfg.gerant.nom?' ('+D.cfg.gerant.nom+')':'')+' '+r.tot.gerantPct+' % : '+F(r.tot.gerant));
+  L.push('  BÉNÉFICE NET : '+F(r.tot.benef));
   return L.join('\n');
 }
 
@@ -283,13 +319,18 @@ function vHome(){
   var h='',al=alerts();
   h+='<div class="card"><h2>À surveiller</h2>'+(al.length?al.join(''):'<div class="alert a-grn">✅ Tout est en ordre</div>')+'</div>';
   var m=today().slice(0,7),r=monthReport(m),pm=prevMonth(m),rp=monthReport(pm);
-  h+='<div class="card"><h2>'+cap(mfr(m))+'</h2><div class="grid2"><div><div class="mu">Recette</div><div class="big">'+F(r.tot.recette)+'</div></div><div><div class="mu">Bénéfice</div><div class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</div></div></div>';
-  h+='<div class="mu" style="margin-top:8px">'+cap(mfr(pm))+' : recette '+F(rp.tot.recette)+' · bénéfice '+F(rp.tot.benef)+'</div></div>';
+  h+='<div class="card"><h2>'+cap(mfr(m))+'</h2><div class="grid2"><div><div class="mu">Recette</div><div class="big">'+F(r.tot.recette)+'</div></div><div><div class="mu">Bénéfice net</div><div class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</div></div></div>';
+  h+='<div class="mu" style="margin-top:8px">'+cap(mfr(pm))+' : recette '+F(rp.tot.recette)+' · bénéfice net '+F(rp.tot.benef)+'</div></div>';
+  var mmL=D.momo.filter(function(e){return e.mois===m||e.mois===pm;}).sort(function(a,b){return a.mois<b.mois?1:-1;});
+  h+='<div class="card"><h2>📱 Mobile Money <button class="btn sm sec" onclick="App.formMomo()">+ Saisir</button></h2>';
+  if(!mmL.length)h+='<div class="mu">Aucune vente Mobile Money pour '+mfr(pm)+' ou '+mfr(m)+'.</div>';
+  mmL.forEach(function(e){h+='<div class="row tap" onclick="App.formMomo('+q(e.siteId)+','+q(e.mois)+')"><div><b>'+cap(mfr(e.mois))+'</b><div class="mu">'+esc(siteName(e.siteId))+' · '+fmt(momoQte(e))+' tickets</div></div><b>'+F(momoTot(e))+'</b></div>';});
+  h+='</div>';
   h+='<div class="card"><h2>Sites</h2>';
   D.sites.forEach(function(s){
     var st=stockTotal(s.id),sol=soldeAgent(s.id);
     h+='<div class="row tap" onclick="App.openSite('+q(s.id)+')"><div><b>'+esc(s.nom)+'</b><div class="mu">'+fmt(st)+' tickets en stock'+(s.agent?' · '+esc(s.agent):'')+'</div></div><div class="r">';
-    h+=sol>0?'<div class="mu">Agent doit</div><b>'+F(sol)+'</b>':'<span class="tag t-grn">Agent à jour</span>';
+    h+=sol>0?'<div class="mu">Agent doit</div><b>'+F(sol)+'</b>':(sol<0?'<div class="mu">Vous devez</div><b>'+F(-sol)+'</b>':'<span class="tag t-grn">Agent à jour</span>');
     h+='</div></div>';
   });
   h+='</div>';
@@ -313,22 +354,23 @@ function vSite(id){
   h+='<button class="btn sec" onclick="App.formAbo('+q(id)+')">🌐 Abonnement</button>';
   h+='</div>';
   // Stock
-  h+='<div class="card"><h2>Stock actuel <button class="btn sm sec" onclick="App.formType('+q(id)+')">+ Type de ticket</button></h2>';
-  if(!c.types.length)h+='<div class="mu">Ajoutez d\'abord vos types de tickets (prix et durée).</div>';
+  h+='<div class="card"><h2>Stock actuel</h2>';
+  if(!c.types.length)h+='<div class="mu">Ajoutez d\'abord vos types de tickets dans Réglages → Types de tickets.</div>';
   else{
     h+='<table><tr><th>Ticket</th><th>Stock</th></tr>';
     c.types.forEach(function(t){
       var st=c.stock[t.id]||0,low=t.seuil>0&&st<=t.seuil;
-      h+='<tr class="tap" onclick="App.formType('+q(id)+','+q(t.id)+')"><td>'+typeLabel(t)+'</td><td>'+(low?'<span class="tag t-org">'+fmt(st)+'</span>':'<b>'+fmt(st)+'</b>')+'</td></tr>';
+      h+='<tr><td>'+typeLabel(t)+'</td><td>'+(low?'<span class="tag t-org">'+fmt(st)+'</span>':'<b>'+fmt(st)+'</b>')+'</td></tr>';
     });
-    h+='</table><div class="hint">Touchez un ticket pour modifier son prix, sa durée ou son seuil d\'alerte.</div>';
+    h+='</table><div class="hint">Les types de tickets sont communs à tous les sites (Réglages → Types de tickets).</div>';
   }
   h+='</div>';
   // Agent
   h+='<div class="card"><h2>Agent <button class="btn sm gry" onclick="App.formSite('+q(id)+')">Modifier</button></h2>';
   h+='<div class="row"><span>'+(s.agent?esc(s.agent):'<span class="mu">Non renseigné</span>')+'</span>'+(s.tel?'<a class="tel" href="tel:'+esc(s.tel.replace(/\s/g,''))+'">'+esc(s.tel)+'</a>':'')+'</div>';
   h+='<div class="row"><span>Commission</span><b>'+s.com+' %</b></div>';
-  h+='<div class="row"><span>Reste à verser par l\'agent</span><b'+(sol>0?' class="neg"':'')+'>'+F(sol)+'</b></div></div>';
+  if(sol<0)h+='<div class="row"><span>Vous devez à l\'agent</span><b>'+F(-sol)+'</b></div></div>';
+  else h+='<div class="row"><span>Reste à verser par l\'agent</span><b'+(sol>0?' class="neg"':'')+'>'+F(sol)+'</b></div></div>';
   // Abonnement
   h+='<div class="card"><h2>Internet '+aboTag(ab)+'</h2>';
   if(ab){
@@ -393,22 +435,28 @@ function vRap(){
   h+='<div class="card"><h2>Total '+mfr(m)+'</h2>';
   h+='<div class="row"><span>Tickets vendus</span><b>'+fmt(r.tot.vendus)+'</b></div>';
   h+='<div class="row"><span>Recette</span><b>'+F(r.tot.recette)+'</b></div>';
-  h+='<div class="row"><span>Commissions agents</span><span>−'+F(r.tot.com)+'</span></div>';
-  h+='<div class="row"><span>Abonnements internet</span><span>−'+F(r.tot.abo)+'</span></div>';
-  h+='<div class="row"><span>Dépenses</span><span>−'+F(r.tot.dep)+'</span></div>';
-  h+='<div class="row"><span><b>Bénéfice</b></span><span class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</span></div>';
+  if(r.tot.momo)h+='<div class="row"><span class="mu">dont Mobile Money</span><span class="mu">'+F(r.tot.momo)+'</span></div>';
+  h+='<div class="row"><span>Commissions agents</span><span>'+M(r.tot.com)+'</span></div>';
+  h+='<div class="row"><span>Abonnements internet</span><span>'+M(r.tot.abo)+'</span></div>';
+  h+='<div class="row"><span>Dépenses</span><span>'+M(r.tot.dep)+'</span></div>';
+  if(r.tot.frais)h+='<div class="row"><span>Frais Mobile Money</span><span>'+M(r.tot.frais)+'</span></div>';
+  h+='<div class="row"><span>Bénéfice avant gérant</span><b>'+F(r.tot.avant)+'</b></div>';
+  h+='<div class="row"><span>Part du gérant'+(D.cfg.gerant.nom?' ('+esc(D.cfg.gerant.nom)+')':'')+' · '+r.tot.gerantPct+' %</span><span>'+M(r.tot.gerant)+'</span></div>';
+  h+='<div class="row"><span><b>Bénéfice net</b></span><span class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</span></div>';
   h+='<div class="grid2" style="margin-top:10px"><button class="btn" onclick="App.shareReport()">Partager</button><a class="btn sec" href="https://wa.me/?text='+encodeURIComponent(reportText(m))+'" target="_blank">WhatsApp</a></div></div>';
   r.rows.forEach(function(x){
     h+='<div class="card"><h2>'+esc(x.site.nom)+'<span class="'+(x.benef<0?'neg':'')+'">'+F(x.benef)+'</span></h2>';
     h+='<div class="row"><span>Vendus</span><span>'+fmt(x.vendus)+'</span></div>';
     h+='<div class="row"><span>Recette</span><span>'+F(x.recette)+'</span></div>';
-    h+='<div class="row"><span>Commission</span><span>−'+F(x.com)+'</span></div>';
-    h+='<div class="row"><span>Internet</span><span>−'+F(x.abo)+'</span></div>';
-    h+='<div class="row"><span>Dépenses</span><span>−'+F(x.dep)+'</span></div>';
+    if(x.momo)h+='<div class="row"><span class="mu">dont Mobile Money</span><span class="mu">'+F(x.momo)+'</span></div>';
+    h+='<div class="row"><span>Commission</span><span>'+M(x.com)+'</span></div>';
+    h+='<div class="row"><span>Internet</span><span>'+M(x.abo)+'</span></div>';
+    h+='<div class="row"><span>Dépenses</span><span>'+M(x.dep)+'</span></div>';
+    if(x.frais)h+='<div class="row"><span>Frais Mobile Money</span><span>'+M(x.frais)+'</span></div>';
     h+='<div class="row"><span class="mu">Versé par l\'agent ce mois</span><span class="mu">'+F(x.verse)+'</span></div></div>';
   });
-  if(r.g.abo||r.g.dep)h+='<div class="card"><h2>Général</h2><div class="row"><span>Internet</span><span>−'+F(r.g.abo)+'</span></div><div class="row"><span>Dépenses</span><span>−'+F(r.g.dep)+'</span></div></div>';
-  h+='<div class="hint" style="padding:0 4px">La recette compte les comptages enregistrés pour ce mois. L\'internet et les dépenses comptent selon leur date de paiement.</div>';
+  if(r.g.abo||r.g.dep||r.g.momo)h+='<div class="card"><h2>Général</h2>'+(r.g.momo?'<div class="row"><span>Mobile Money</span><span>'+F(r.g.momo)+'</span></div>':'')+(r.g.frais?'<div class="row"><span>Frais Mobile Money</span><span>'+M(r.g.frais)+'</span></div>':'')+'<div class="row"><span>Internet</span><span>'+M(r.g.abo)+'</span></div><div class="row"><span>Dépenses</span><span>'+M(r.g.dep)+'</span></div></div>';
+  h+='<div class="hint" style="padding:0 4px">La recette compte les comptages et le Mobile Money enregistrés pour ce mois. L\'internet et les dépenses comptent selon leur date de paiement. Le gérant touche sa part sur le bénéfice total, seulement s\'il est positif.</div>';
   return h;
 }
 function vReg(){
@@ -416,6 +464,15 @@ function vReg(){
   h+='<div class="card"><h2>Sauvegarde</h2><div class="mu">Dernière sauvegarde : '+(lb?dfr(lb):'jamais')+'</div>';
   h+='<div class="hint">Enregistrez le fichier dans Fichiers ou iCloud Drive. Si le téléphone est changé ou effacé, vous pourrez tout restaurer.</div>';
   h+='<div class="grid2" style="margin-top:10px"><button class="btn" onclick="App.exportData()">💾 Sauvegarder</button><button class="btn sec" onclick="document.getElementById(\'importFile\').click()">📂 Restaurer</button></div></div>';
+  var ge=D.cfg.gerant;
+  h+='<div class="card"><h2>Types de tickets <button class="btn sm sec" onclick="App.formType()">+ Ajouter</button></h2>';
+  var ts=typesOf();
+  if(!ts.length)h+='<div class="mu">Aucun type. Ajoutez vos prix (ex. 200 F · 24 h).</div>';
+  ts.forEach(function(t){h+='<div class="row tap" onclick="App.formType(null,'+q(t.id)+')"><span>'+typeLabel(t)+'</span><span class="mu">'+(t.seuil>0?'alerte à '+t.seuil:'')+' ›</span></div>';});
+  h+='<div class="hint">Communs à tous les sites. Le stock reste suivi site par site.</div></div>';
+  h+='<div class="card"><h2>Gérant</h2><div class="mu">Sa part est calculée sur le bénéfice total du mois, après commissions, internet, frais et dépenses.</div>';
+  h+='<div class="grid2"><div><label>Nom</label><input id="g_nom" value="'+esc(ge.nom)+'"></div><div><label>Part (%)</label><input id="g_pct" type="number" inputmode="decimal" value="'+ge.pct+'"></div></div>';
+  h+='<button class="btn full" style="margin-top:10px" onclick="App.saveGerant()">Enregistrer</button></div>';
   h+='<div class="card"><h2>Installer sur iPhone</h2><div class="mu">1. Ouvrez ce lien dans Safari.<br>2. Touchez le bouton Partager.<br>3. Choisissez « Sur l\'écran d\'accueil ».<br>4. Ouvrez toujours l\'application depuis cette icône : Safari garde ses données à part.</div></div>';
   var size=0;try{size=(localStorage.getItem(KEY)||'').length;}catch(e){}
   h+='<div class="card"><h2>Informations</h2><div class="row"><span>Sites</span><b>'+D.sites.length+'</b></div><div class="row"><span>Comptages</span><b>'+D.comptages.length+'</b></div><div class="row"><span>Taille des données</span><b>'+Math.ceil(size/1024)+' Ko</b></div></div>';
@@ -424,7 +481,7 @@ function vReg(){
 }
 
 /* ---------- Feuille (formulaires) ---------- */
-function open(h){var s=document.getElementById('sheet');s.innerHTML=h;s.scrollTop=0;document.getElementById('sheetBg').style.display='block';requestAnimationFrame(function(){s.classList.add('open');});}
+function open(h){var s=document.getElementById('sheet');s.innerHTML=h;s.scrollTop=0;document.getElementById('sheetBg').style.display='block';void s.offsetHeight;s.classList.add('open');}
 function close(){document.getElementById('sheet').classList.remove('open');document.getElementById('sheetBg').style.display='none';}
 function acts(saveFn,extra){return '<div class="acts"><button class="btn gry" onclick="App.close()">Annuler</button><button class="btn" onclick="'+saveFn+'">Enregistrer</button></div>'+(extra||'');}
 
@@ -449,12 +506,12 @@ function saveSite(id){
 }
 function formType(siteId,id){
   var t=id?typeOf(id):{prix:'',duree:'',seuil:''};
-  var h='<h3>'+(id?'Modifier le ticket':'Nouveau type de ticket')+'</h3><div class="mu">'+esc(siteName(siteId))+'</div>';
+  var h='<h3>'+(id?'Modifier le ticket':'Nouveau type de ticket')+'</h3><div class="mu">Commun à tous les sites</div>';
   h+='<label>Prix (F CFA)</label><input id="f_prix" type="number" inputmode="numeric" value="'+t.prix+'" placeholder="ex. 200">';
   h+='<label>Durée (optionnel)</label><input id="f_duree" value="'+esc(t.duree)+'" placeholder="ex. 24 h, 1 semaine, 5 Go">';
-  h+='<label>Alerte quand le stock descend à (optionnel)</label><input id="f_seuil" type="number" inputmode="numeric" value="'+(t.seuil||'')+'" placeholder="ex. 20">';
+  h+='<label>Alerte quand le stock d\'un site descend à (optionnel)</label><input id="f_seuil" type="number" inputmode="numeric" value="'+(t.seuil||'')+'" placeholder="ex. 20">';
   if(id)h+='<div class="hint">Les anciens comptages gardent le prix de l\'époque.</div>';
-  h+=acts('App.saveType('+q(siteId)+','+(id?q(id):'null')+')');
+  h+=acts('App.saveType(null,'+(id?q(id):'null')+')');
   if(id)h+='<button class="btn red full" style="margin-top:10px" onclick="App.delType('+q(id)+')">Supprimer ce type</button>';
   open(h);
 }
@@ -463,7 +520,7 @@ function saveType(siteId,id){
   if(isNaN(prix)||prix<=0)return alert('Prix invalide.');
   if(isNaN(seuil)||seuil<0)seuil=0;
   if(id){var t=typeOf(id);t.prix=prix;t.duree=val('f_duree').trim();t.seuil=seuil;}
-  else D.types.push({id:uid(),siteId:siteId,prix:prix,duree:val('f_duree').trim(),seuil:seuil});
+  else D.types.push({id:uid(),prix:prix,duree:val('f_duree').trim(),seuil:seuil});
   save();close();render();toast('Ticket enregistré');
 }
 function delType(id){
@@ -558,7 +615,7 @@ function saveComptage(){
 }
 function formVersement(siteId){
   var sol=soldeAgent(siteId);
-  var h='<h3>Versement de l\'agent</h3><div class="mu">'+esc(siteName(siteId))+' · reste à verser : '+F(sol)+'</div>';
+  var h='<h3>Versement de l\'agent</h3><div class="mu">'+esc(siteName(siteId))+(sol<0?' · vous devez '+F(-sol)+' à l\'agent':' · reste à verser : '+F(sol))+'</div>';
   h+='<label>Date</label><input id="f_date" type="date" value="'+today()+'">';
   h+='<label>Montant reçu (F CFA)</label><input id="f_mt" type="number" inputmode="numeric" value="'+(sol>0?sol:'')+'">';
   h+='<label>Note (optionnel)</label><input id="f_note" placeholder="ex. Mobile Money">';
@@ -613,7 +670,61 @@ function saveDep(){
 }
 
 /* ---------- Suppressions ---------- */
-var DEL_MSG={comptages:'Supprimer ce comptage ? Les ventes seront recalculées.',ajouts:'Supprimer cet ajout de tickets ?',versements:'Supprimer ce versement ?',abos:'Supprimer cet abonnement ?',depenses:'Supprimer cette dépense ?'};
+/* ---------- Mobile Money ---------- */
+var MM=null;
+function formMomo(siteId,mois){
+  siteId=siteId||'';
+  var m=mois||defaultMois(today());
+  var ex=null;D.momo.forEach(function(e){if(e.siteId===siteId&&e.mois===m)ex=e;});
+  var qty={};if(ex)ex.lignes.forEach(function(l){qty[l.prix]=(qty[l.prix]||0)+l.qte;});
+  var rows=[];
+  function addRow(p,label){if(!rows.some(function(r){return r.prix===p;}))rows.push({prix:p,label:label});}
+  typesOf().forEach(function(t){addRow(t.prix,typeLabel(t));});
+  if(ex)ex.lignes.forEach(function(l){addRow(l.prix,F(l.prix));});
+  rows.sort(function(a,b){return a.prix-b.prix;});
+  MM={rows:rows};
+  var last=D.momo.slice().sort(function(a,b){return a.mois<b.mois?1:-1;})[0];
+  var pct=ex?ex.pct:(last?last.pct:0);
+  var h='<h3>Ventes Mobile Money</h3><div class="mu">'+(ex?'Modification du mois déjà saisi':'Total du mois, sans lien avec les agents')+'</div>';
+  h+='<div class="grid2"><div><label>Mois</label><input id="f_mois" type="month" value="'+m+'" onchange="App.formMomo(document.getElementById(\'f_site\').value,this.value)"></div>';
+  h+='<div><label>Site</label><select id="f_site" onchange="App.formMomo(this.value,document.getElementById(\'f_mois\').value)">'+siteOptions(siteId,true)+'</select></div></div>';
+  h+='<label>Nombre de tickets vendus par prix</label>';
+  if(rows.length){h+='<table>';rows.forEach(function(r,i){h+='<tr><td>'+r.label+'</td><td><input class="cnt" id="mq_'+i+'" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+(qty[r.prix]||'')+'" oninput="App.momoCalc()"></td></tr>';});h+='</table><label>Autre prix (optionnel)</label>';}
+  for(var j=0;j<2;j++)h+='<div class="grid2" style="margin-bottom:6px"><input id="xp_'+j+'" type="number" inputmode="numeric" placeholder="Prix" oninput="App.momoCalc()"><input id="xq_'+j+'" type="number" inputmode="numeric" placeholder="Quantité" oninput="App.momoCalc()"></div>';
+  h+='<label>Frais opérateur (%) — optionnel</label><input id="f_pct" type="number" inputmode="decimal" value="'+(pct||'')+'" placeholder="0" oninput="App.momoCalc()">';
+  h+='<div class="sum"><div class="row"><span>Total Mobile Money</span><b id="m_tot">0 F</b></div><div class="row"><span>Frais</span><span id="m_com">0 F</span></div><div class="row"><span>Net reçu</span><b id="m_net">0 F</b></div></div>';
+  h+=acts('App.saveMomo()');
+  if(ex)h+='<button class="btn red full" style="margin-top:10px" onclick="App.close();App.del(\'momo\','+q(ex.id)+')">Supprimer ce mois</button>';
+  open(h);momoCalc();
+}
+function momoLines(){
+  var l=[],bad=false;
+  MM.rows.forEach(function(r,i){var v=val('mq_'+i);if(v==='')return;var x=num(v);if(isNaN(x)||x<0||x!==Math.floor(x)){bad=true;return;}if(x>0)l.push({prix:r.prix,qte:x});});
+  for(var j=0;j<2;j++){var p=val('xp_'+j),v2=val('xq_'+j);if(p===''&&v2==='')continue;var pp=num(p),xx=num(v2);if(isNaN(pp)||pp<=0||isNaN(xx)||xx<0||xx!==Math.floor(xx)){bad=true;continue;}if(xx>0){var f=null;l.forEach(function(e){if(e.prix===pp)f=e;});if(f)f.qte+=xx;else l.push({prix:pp,qte:xx});}}
+  return {l:l,bad:bad};
+}
+function momoCalc(){
+  var r=momoLines(),t=0;r.l.forEach(function(e){t+=e.prix*e.qte;});
+  var pct=num(val('f_pct'));if(isNaN(pct))pct=0;var k=Math.round(t*pct/100);
+  document.getElementById('m_tot').textContent=F(t);document.getElementById('m_com').textContent=F(k);document.getElementById('m_net').textContent=F(t-k);
+}
+function saveMomo(){
+  var r=momoLines(),m=val('f_mois'),siteId=val('f_site'),pv=val('f_pct'),pct=pv===''?0:num(pv);
+  if(!m)return alert('Choisissez le mois.');
+  if(r.bad)return alert('Un prix ou une quantité est invalide.');
+  if(!r.l.length)return alert('Indiquez au moins une quantité vendue.');
+  if(isNaN(pct)||pct<0||pct>100)return alert('Frais invalides.');
+  D.momo=D.momo.filter(function(e){return !(e.siteId===siteId&&e.mois===m);});
+  D.momo.push({id:uid(),siteId:siteId,mois:m,lignes:r.l,pct:pct});
+  save();close();render();toast('Mobile Money enregistré');
+}
+function saveGerant(){
+  var pct=num(val('g_pct'));
+  if(isNaN(pct)||pct<0||pct>100)return alert('Pourcentage invalide.');
+  D.cfg.gerant={nom:val('g_nom').trim(),pct:pct};save();render();toast('Gérant enregistré');
+}
+
+var DEL_MSG={comptages:'Supprimer ce comptage ? Les ventes seront recalculées.',ajouts:'Supprimer cet ajout de tickets ?',versements:'Supprimer ce versement ?',abos:'Supprimer cet abonnement ?',depenses:'Supprimer cette dépense ?',momo:'Supprimer les ventes Mobile Money de ce mois ?'};
 function del(coll,id){
   if(!confirm(DEL_MSG[coll]))return;
   D[coll]=D[coll].filter(function(x){return x.id!==id;});save();render();toast('Supprimé');
@@ -623,7 +734,7 @@ function delSite(id){
   if(!confirm('Supprimer le site « '+s.nom+' » et TOUT son historique ?'))return;
   if(prompt('Tapez SUPPRIMER pour confirmer')!=='SUPPRIMER')return;
   D.sites=D.sites.filter(function(x){return x.id!==id;});
-  ['types','ajouts','comptages','abos','depenses','versements'].forEach(function(k){D[k]=D[k].filter(function(x){return x.siteId!==id;});});
+  ['ajouts','comptages','abos','depenses','versements','momo'].forEach(function(k){D[k]=D[k].filter(function(x){return x.siteId!==id;});});
   S.site=null;save();render();toast('Site supprimé');
 }
 function resetAll(){
@@ -659,7 +770,7 @@ function doImport(inp){
       var x=JSON.parse(rd.result);
       if(!x||!Array.isArray(x.sites)||!Array.isArray(x.comptages))throw new Error('format');
       if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+x.sites.length+' site(s)) ?'))return;
-      D=x;var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}
+      D=x;var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}if(!D.cfg.gerant)D.cfg.gerant={nom:'',pct:10};migrateTypes();
       save();S.site=null;S.tab='home';render();toast('Données restaurées');
     }catch(e){alert('Ce fichier n\'est pas une sauvegarde Wifi Zone valide.');}
     inp.value='';
@@ -696,7 +807,7 @@ window.App={
   close:close,formSite:formSite,saveSite:saveSite,formType:formType,saveType:saveType,delType:delType,
   formAjout:formAjout,saveAjout:saveAjout,formComptage:formComptage,cptDate:cptDate,cptCalc:cptCalc,saveComptage:saveComptage,
   formVersement:formVersement,saveVersement:saveVersement,formAbo:formAbo,aboPlus:aboPlus,saveAbo:saveAbo,
-  formDep:formDep,saveDep:saveDep,del:del,delSite:delSite,resetAll:resetAll,
+  formDep:formDep,saveDep:saveDep,formMomo:formMomo,momoCalc:momoCalc,saveMomo:saveMomo,saveGerant:saveGerant,del:del,delSite:delSite,resetAll:resetAll,
   exportData:exportData,doImport:doImport,calendar:calendar,shareReport:shareReport,
   _compute:compute,_monthReport:monthReport,_data:function(){return D;}
 };
