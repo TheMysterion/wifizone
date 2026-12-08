@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wifi Zone">
+<meta name="theme-color" content="#0b6e4f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Wifi Zone</title>
+<style>
+:root{--p:#0b6e4f;--pl:#e3f2eb;--bg:#f2f4f3;--card:#fff;--tx:#1b1f1d;--mu:#6b7570;--red:#c62828;--org:#c77700;--grn:#1e8e3e;--bd:#e3e7e5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:8px}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:none;border:0;color:#fff;font-size:24px;padding:0 8px 0 0;line-height:1}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;padding:8px 0 6px;font-size:11px;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:1px}
+nav button span{font-size:21px;line-height:1.1}
+nav button.on{color:var(--p);font-weight:700}
+.card{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.card h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);gap:10px}
+.row:last-child{border-bottom:0}
+.tap{cursor:pointer}
+.mu{color:var(--mu);font-size:13px}
+.big{font-size:21px;font-weight:700}
+.r{text-align:right}
+.neg{color:var(--red)}
+.btn{display:inline-block;border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:600;background:var(--p);color:#fff;text-align:center;text-decoration:none;font-family:inherit}
+.btn.sec{background:var(--pl);color:var(--p)}
+.btn.red{background:#fdecea;color:var(--red)}
+.btn.gry{background:#eef0ef;color:var(--tx)}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn.full{width:100%;display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alert{border-radius:10px;padding:9px 12px;margin-bottom:6px;font-size:14px}
+.alert:last-child{margin-bottom:0}
+.a-red{background:#fdecea;color:#8e1c1c}.a-org{background:#fff3dc;color:#6e4400}.a-grn{background:#e7f5ec;color:#165c2b}.a-blu{background:#e8f0fb;color:#1a4a8a}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;font-weight:600;white-space:nowrap}
+.t-red{background:#fdecea;color:var(--red)}.t-org{background:#fff3dc;color:var(--org)}.t-grn{background:#e7f5ec;color:var(--grn)}.t-gry{background:#eef0ef;color:var(--mu)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 4px;text-align:right;border-bottom:1px solid var(--bd)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;color:var(--mu);font-weight:600}
+tr:last-child td{border-bottom:0}
+label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:10px;min-height:44px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:var(--tx);font-family:inherit}
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block}
+input.cnt{width:90px;text-align:right;padding:8px}
+.hint{font-size:12px;color:var(--mu);margin-top:4px}
+#sheetBg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;z-index:21;max-width:640px;margin:0 auto}
+#sheet.open{transform:none}
+#sheet h3{margin:0 0 4px;font-size:18px}
+.acts{display:flex;gap:8px;margin-top:18px}
+.acts .btn{flex:1}
+.sum{background:var(--pl);border-radius:10px;padding:10px 12px;margin-top:12px}
+.sum .row{border-color:rgba(11,110,79,.15);padding:5px 0}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;white-space:nowrap}
+#toast.on{opacity:.92}
+.empty{text-align:center;color:var(--mu);padding:28px 12px}
+details{border-bottom:1px solid var(--bd)}
+details:last-child{border-bottom:0}
+details summary{list-style:none;cursor:pointer}
+details summary::-webkit-details-marker{display:none}
+details summary .row{border-bottom:0}
+details .inner{padding:0 0 10px}
+a.tel{color:var(--p);text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<header><button id="back" onclick="App.back()" style="display:none">&#8249;</button><h1 id="title">Wifi Zone</h1></header>
+<main id="view"></main>
+<nav id="tabs">
+<button data-t="home" onclick="App.tab('home')"><span>🏠</span>Accueil</button>
+<button data-t="sites" onclick="App.tab('sites')"><span>📶</span>Sites</button>
+<button data-t="dep" onclick="App.tab('dep')"><span>💸</span>Dépenses</button>
+<button data-t="rap" onclick="App.tab('rap')"><span>📊</span>Rapport</button>
+<button data-t="reg" onclick="App.tab('reg')"><span>⚙️</span>Réglages</button>
+</nav>
+<div id="sheetBg" onclick="App.close()"></div>
+<div id="sheet"></div>
+<div id="toast"></div>
+<input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="App.doImport(this)">
+<script>
+(function(){
+'use strict';
+var KEY='wifizone_v1';
+var D;
+var MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var CATS=['Électricité','Réparation','Matériel','Transport','Loyer','Autre'];
+
+/* ---------- Données ---------- */
+function blank(){return {v:1,sites:[],types:[],ajouts:[],comptages:[],abos:[],depenses:[],versements:[],cfg:{lastBackup:null}};}
+function load(){
+  try{var r=localStorage.getItem(KEY);D=r?JSON.parse(r):blank();}catch(e){D=blank();}
+  var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}
+}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(D));}
+  catch(e){alert('Erreur d\'enregistrement : '+e.message);}
+}
+
+/* ---------- Utilitaires ---------- */
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function pad(n){return (n<10?'0':'')+n;}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function today(){return iso(new Date());}
+function parseD(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
+function addDays(s,k){var d=parseD(s);d.setDate(d.getDate()+k);return iso(d);}
+function addMonth(s){var d=parseD(s);var day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+1);var last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return iso(d);}
+function daysUntil(s){var t=parseD(s),n=parseD(today());return Math.round((t-n)/86400000);}
+function prevMonth(m){var p=m.split('-');var y=+p[0],mo=+p[1]-1;if(mo<1){mo=12;y--;}return y+'-'+pad(mo);}
+function fmt(n){n=Math.round(n||0);var s=Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,' ');return (n<0?'-':'')+s;}
+function F(n){return fmt(n)+' F';}
+function M(n){return n?'−'+F(n):F(0);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function num(v){var n=parseFloat(String(v==null?'':v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?NaN:n;}
+function dfr(s){if(!s)return '';var p=s.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+function mfr(m){var p=m.split('-');return MOIS[+p[1]-1]+' '+p[0];}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function val(id){var e=document.getElementById(id);return e?e.value:'';}
+function q(s){return '\''+s+'\'';}
+function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(function(){e.classList.remove('on');},1800);}
+
+function site(id){for(var i=0;i<D.sites.length;i++)if(D.sites[i].id===id)return D.sites[i];return null;}
+function siteName(id){if(!id)return 'Général';var s=site(id);return s?s.nom:'(site supprimé)';}
+function typeOf(id){for(var i=0;i<D.types.length;i++)if(D.types[i].id===id)return D.types[i];return null;}
+function typeLabel(t,prix){var p=prix!=null?prix:t.prix;return F(p)+(t.duree?' · '+esc(t.duree):'');}
+function typesOf(siteId){return D.types.filter(function(t){return t.siteId===siteId;}).sort(function(a,b){return a.prix-b.prix;});}
+function key(o){return o.date+'|'+(10000000000000+o.ts);}
+function byKey(a,b){var x=key(a),y=key(b);return x<y?-1:(x>y?1:0);}
+
+/* ---------- Calcul des ventes (stock précédent + ajouts - reste compté) ---------- */
+function compute(siteId){
+  var types=typesOf(siteId);
+  var aj=D.ajouts.filter(function(a){return a.siteId===siteId;}).sort(byKey);
+  var cs=D.comptages.filter(function(c){return c.siteId===siteId;}).sort(byKey);
+  var rest={};types.forEach(function(t){rest[t.id]=0;});
+  var i=0,out=[];
+  cs.forEach(function(c){
+    var k=key(c),added={};
+    while(i<aj.length&&key(aj[i])<=k){added[aj[i].typeId]=(added[aj[i].typeId]||0)+aj[i].qte;i++;}
+    var lignes=[],recette=0,vendus=0,anomalie=false;
+    types.forEach(function(t){
+      var prev=rest[t.id]||0,add=added[t.id]||0,exp=prev+add;
+      var r=(c.restes&&c.restes[t.id]!=null)?c.restes[t.id]:exp;
+      var v=exp-r;if(v<0)anomalie=true;
+      var prix=(c.prix&&c.prix[t.id]!=null)?c.prix[t.id]:t.prix;
+      if(prev||add||r||v)lignes.push({t:t,prev:prev,add:add,exp:exp,r:r,v:v,prix:prix,m:v*prix});
+      recette+=v*prix;vendus+=v;rest[t.id]=r;
+    });
+    var pct=c.com!=null?c.com:15;
+    var com=Math.round(recette*pct/100);
+    out.push({c:c,lignes:lignes,recette:recette,vendus:vendus,pct:pct,com:com,net:recette-com,anomalie:anomalie});
+  });
+  var pending=[];for(;i<aj.length;i++)pending.push(aj[i]);
+  var stock={};types.forEach(function(t){stock[t.id]=rest[t.id]||0;});
+  pending.forEach(function(a){stock[a.typeId]=(stock[a.typeId]||0)+a.qte;});
+  return {counts:out,stock:stock,rest:rest,pending:pending,types:types};
+}
+function stockTotal(siteId){var c=compute(siteId),s=0;for(var k in c.stock)s+=c.stock[k];return s;}
+function soldeAgent(siteId){
+  var c=compute(siteId),due=0,paid=0;
+  c.counts.forEach(function(x){due+=x.net;});
+  D.versements.forEach(function(v){if(v.siteId===siteId)paid+=v.montant;});
+  return due-paid;
+}
+function latestAbo(siteId){
+  var l=D.abos.filter(function(a){return a.siteId===siteId;}).sort(function(a,b){return a.dateExpiration<b.dateExpiration?1:-1;});
+  return l[0]||null;
+}
+function aboTag(a){
+  if(!a)return '<span class="tag t-gry">Aucun</span>';
+  var d=daysUntil(a.dateExpiration);
+  if(d<0)return '<span class="tag t-red">Expiré ('+(-d)+' j)</span>';
+  if(d===0)return '<span class="tag t-red">Expire aujourd\'hui</span>';
+  if(d<=3)return '<span class="tag t-red">'+d+' j restants</span>';
+  if(d<=7)return '<span class="tag t-org">'+d+' j restants</span>';
+  return '<span class="tag t-grn">'+d+' j restants</span>';
+}
+
+/* ---------- Alertes ---------- */
+function alerts(){
+  var al=[];
+  var ids=D.sites.map(function(s){return s.id;});
+  if(D.abos.some(function(a){return a.siteId==='';}))ids.push('');
+  ids.forEach(function(id){
+    var a=latestAbo(id);if(!a)return;
+    var d=daysUntil(a.dateExpiration),n=esc(siteName(id));
+    if(d<0)al.push('<div class="alert a-red">🌐 <b>'+n+'</b> : internet expiré depuis le '+dfr(a.dateExpiration)+'</div>');
+    else if(d<=3)al.push('<div class="alert a-red">🌐 <b>'+n+'</b> : internet expire '+(d===0?'aujourd\'hui':'dans '+d+' jour'+(d>1?'s':''))+' ('+dfr(a.dateExpiration)+')</div>');
+    else if(d<=7)al.push('<div class="alert a-org">🌐 <b>'+n+'</b> : internet expire dans '+d+' jours ('+dfr(a.dateExpiration)+')</div>');
+  });
+  D.sites.forEach(function(s){
+    var c=compute(s.id);
+    c.types.forEach(function(t){
+      if(t.seuil>0&&c.stock[t.id]<=t.seuil)al.push('<div class="alert a-org">🎫 <b>'+esc(s.nom)+'</b> : plus que '+c.stock[t.id]+' tickets à '+typeLabel(t)+'</div>');
+    });
+    var last=c.counts[c.counts.length-1];
+    if(last&&last.anomalie)al.push('<div class="alert a-red">⚠️ <b>'+esc(s.nom)+'</b> : le dernier comptage contient plus de tickets que prévu. Vérifiez les ajouts.</div>');
+    if(last){var dd=-daysUntil(last.c.date);if(dd>35)al.push('<div class="alert a-blu">🧮 <b>'+esc(s.nom)+'</b> : dernier comptage il y a '+dd+' jours</div>');}
+  });
+  var hasData=D.sites.length>0;
+  if(hasData){
+    var lb=D.cfg.lastBackup;
+    if(!lb)al.push('<div class="alert a-blu tap" onclick="App.tab(\'reg\')">💾 Aucune sauvegarde faite. Appuyez ici pour sauvegarder.</div>');
+    else{var ago=-daysUntil(lb);if(ago>=7)al.push('<div class="alert a-blu tap" onclick="App.tab(\'reg\')">💾 Dernière sauvegarde il y a '+ago+' jours. Appuyez ici.</div>');}
+  }
+  return al;
+}
+
+/* ---------- Rapport mensuel ---------- */
+function monthReport(m){
+  var rows=[],tot={recette:0,com:0,abo:0,dep:0,benef:0,vendus:0,verse:0};
+  D.sites.forEach(function(s){
+    var c=compute(s.id),r={site:s,recette:0,com:0,vendus:0,abo:0,dep:0,verse:0};
+    c.counts.forEach(function(x){if(x.c.mois===m){r.recette+=x.recette;r.com+=x.com;r.vendus+=x.vendus;}});
+    D.abos.forEach(function(a){if(a.siteId===s.id&&a.datePaiement.slice(0,7)===m)r.abo+=a.montant;});
+    D.depenses.forEach(function(d){if(d.siteId===s.id&&d.date.slice(0,7)===m)r.dep+=d.montant;});
+    D.versements.forEach(function(v){if(v.siteId===s.id&&v.date.slice(0,7)===m)r.verse+=v.montant;});
+    r.benef=r.recette-r.com-r.abo-r.dep;
+    rows.push(r);
+    ['recette','com','abo','dep','vendus','verse'].forEach(function(k){tot[k]+=r[k];});
+  });
+  var g={abo:0,dep:0};
+  D.abos.forEach(function(a){if(a.siteId===''&&a.datePaiement.slice(0,7)===m)g.abo+=a.montant;});
+  D.depenses.forEach(function(d){if(d.siteId===''&&d.date.slice(0,7)===m)g.dep+=d.montant;});
+  tot.abo+=g.abo;tot.dep+=g.dep;
+  tot.benef=tot.recette-tot.com-tot.abo-tot.dep;
+  return {rows:rows,g:g,tot:tot};
+}
+function reportText(m){
+  var r=monthReport(m),L=[];
+  L.push('📶 WIFI ZONE — '+cap(mfr(m)).toUpperCase());
+  L.push('');
+  r.rows.forEach(function(x){
+    L.push('▪️ '+x.site.nom);
+    L.push('  Tickets vendus : '+fmt(x.vendus));
+    L.push('  Recette : '+F(x.recette));
+    L.push('  Commission agent : '+F(x.com));
+    if(x.abo)L.push('  Abonnement internet : '+F(x.abo));
+    if(x.dep)L.push('  Dépenses : '+F(x.dep));
+    L.push('  Bénéfice : '+F(x.benef));
+    L.push('');
+  });
+  if(r.g.abo||r.g.dep){L.push('▪️ Général');if(r.g.abo)L.push('  Abonnements : '+F(r.g.abo));if(r.g.dep)L.push('  Dépenses : '+F(r.g.dep));L.push('');}
+  L.push('TOTAL');
+  L.push('  Recette : '+F(r.tot.recette));
+  L.push('  Commissions : '+F(r.tot.com));
+  L.push('  Abonnements : '+F(r.tot.abo));
+  L.push('  Dépenses : '+F(r.tot.dep));
+  L.push('  BÉNÉFICE : '+F(r.tot.benef));
+  return L.join('\n');
+}
+
+/* ---------- Navigation ---------- */
+var S={tab:'home',site:null,mois:today().slice(0,7),depMois:today().slice(0,7)};
+function render(){
+  var h,t='Wifi Zone';
+  if(S.tab==='home')h=vHome();
+  else if(S.tab==='sites'){if(S.site&&site(S.site)){h=vSite(S.site);t=site(S.site).nom;}else{S.site=null;h=vSites();t='Sites';}}
+  else if(S.tab==='dep'){h=vDep();t='Dépenses';}
+  else if(S.tab==='rap'){h=vRap();t='Rapport mensuel';}
+  else {h=vReg();t='Réglages';}
+  document.getElementById('view').innerHTML=h;
+  document.getElementById('title').textContent=t;
+  document.getElementById('back').style.display=(S.tab==='sites'&&S.site)?'':'none';
+  var bs=document.querySelectorAll('#tabs button');
+  for(var i=0;i<bs.length;i++)bs[i].classList.toggle('on',bs[i].getAttribute('data-t')===S.tab);
+}
+
+/* ---------- Vues ---------- */
+function vHome(){
+  if(!D.sites.length)return '<div class="card empty"><div style="font-size:44px">📶</div><p>Bienvenue ! Commencez par ajouter votre premier site.</p><button class="btn" onclick="App.formSite()">+ Ajouter un site</button></div>';
+  var h='',al=alerts();
+  h+='<div class="card"><h2>À surveiller</h2>'+(al.length?al.join(''):'<div class="alert a-grn">✅ Tout est en ordre</div>')+'</div>';
+  var m=today().slice(0,7),r=monthReport(m),pm=prevMonth(m),rp=monthReport(pm);
+  h+='<div class="card"><h2>'+cap(mfr(m))+'</h2><div class="grid2"><div><div class="mu">Recette</div><div class="big">'+F(r.tot.recette)+'</div></div><div><div class="mu">Bénéfice</div><div class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</div></div></div>';
+  h+='<div class="mu" style="margin-top:8px">'+cap(mfr(pm))+' : recette '+F(rp.tot.recette)+' · bénéfice '+F(rp.tot.benef)+'</div></div>';
+  h+='<div class="card"><h2>Sites</h2>';
+  D.sites.forEach(function(s){
+    var st=stockTotal(s.id),sol=soldeAgent(s.id);
+    h+='<div class="row tap" onclick="App.openSite('+q(s.id)+')"><div><b>'+esc(s.nom)+'</b><div class="mu">'+fmt(st)+' tickets en stock'+(s.agent?' · '+esc(s.agent):'')+'</div></div><div class="r">';
+    h+=sol>0?'<div class="mu">Agent doit</div><b>'+F(sol)+'</b>':'<span class="tag t-grn">Agent à jour</span>';
+    h+='</div></div>';
+  });
+  h+='</div>';
+  return h;
+}
+function vSites(){
+  var h='<button class="btn full" style="margin-bottom:12px" onclick="App.formSite()">+ Ajouter un site</button>';
+  if(!D.sites.length)return h+'<div class="card empty">Aucun site pour le moment.</div>';
+  D.sites.forEach(function(s){
+    var st=stockTotal(s.id),a=latestAbo(s.id);
+    h+='<div class="card tap" onclick="App.openSite('+q(s.id)+')"><h2>'+esc(s.nom)+' '+aboTag(a)+'</h2><div class="mu">'+fmt(st)+' tickets en stock'+(s.agent?' · Agent : '+esc(s.agent):'')+'</div></div>';
+  });
+  return h;
+}
+function vSite(id){
+  var s=site(id),c=compute(id),sol=soldeAgent(id),ab=latestAbo(id),h='';
+  h+='<div class="grid2" style="margin-bottom:12px">';
+  h+='<button class="btn" onclick="App.formComptage('+q(id)+')">🧮 Comptage</button>';
+  h+='<button class="btn sec" onclick="App.formAjout('+q(id)+')">+ Tickets</button>';
+  h+='<button class="btn sec" onclick="App.formVersement('+q(id)+')">💵 Versement</button>';
+  h+='<button class="btn sec" onclick="App.formAbo('+q(id)+')">🌐 Abonnement</button>';
+  h+='</div>';
+  // Stock
+  h+='<div class="card"><h2>Stock actuel <button class="btn sm sec" onclick="App.formType('+q(id)+')">+ Type de ticket</button></h2>';
+  if(!c.types.length)h+='<div class="mu">Ajoutez d\'abord vos types de tickets (prix et durée).</div>';
+  else{
+    h+='<table><tr><th>Ticket</th><th>Stock</th></tr>';
+    c.types.forEach(function(t){
+      var st=c.stock[t.id]||0,low=t.seuil>0&&st<=t.seuil;
+      h+='<tr class="tap" onclick="App.formType('+q(id)+','+q(t.id)+')"><td>'+typeLabel(t)+'</td><td>'+(low?'<span class="tag t-org">'+fmt(st)+'</span>':'<b>'+fmt(st)+'</b>')+'</td></tr>';
+    });
+    h+='</table><div class="hint">Touchez un ticket pour modifier son prix, sa durée ou son seuil d\'alerte.</div>';
+  }
+  h+='</div>';
+  // Agent
+  h+='<div class="card"><h2>Agent <button class="btn sm gry" onclick="App.formSite('+q(id)+')">Modifier</button></h2>';
+  h+='<div class="row"><span>'+(s.agent?esc(s.agent):'<span class="mu">Non renseigné</span>')+'</span>'+(s.tel?'<a class="tel" href="tel:'+esc(s.tel.replace(/\s/g,''))+'">'+esc(s.tel)+'</a>':'')+'</div>';
+  h+='<div class="row"><span>Commission</span><b>'+s.com+' %</b></div>';
+  h+='<div class="row"><span>Reste à verser par l\'agent</span><b'+(sol>0?' class="neg"':'')+'>'+F(sol)+'</b></div></div>';
+  // Abonnement
+  h+='<div class="card"><h2>Internet '+aboTag(ab)+'</h2>';
+  if(ab){
+    h+='<div class="row"><span>'+esc(ab.fournisseur||'Abonnement')+'</span><b>'+F(ab.montant)+'</b></div>';
+    h+='<div class="row"><span>Expire le</span><b>'+dfr(ab.dateExpiration)+'</b></div>';
+    h+='<div class="grid2" style="margin-top:8px"><button class="btn sm" onclick="App.formAbo('+q(id)+')">Renouveler</button><button class="btn sm sec" onclick="App.calendar('+q(ab.id)+')">📅 Rappel calendrier</button></div>';
+  }else h+='<div class="mu">Aucun abonnement enregistré pour ce site.</div>';
+  h+='</div>';
+  // Comptages
+  h+='<div class="card"><h2>Comptages</h2>';
+  if(!c.counts.length)h+='<div class="mu">Aucun comptage. Ajoutez vos tickets puis faites un comptage en fin de mois.</div>';
+  c.counts.slice().reverse().forEach(function(x){
+    h+='<details><summary><div class="row"><div><b>'+dfr(x.c.date)+'</b>'+(x.anomalie?' <span class="tag t-red">À vérifier</span>':'')+'<div class="mu">Mois : '+mfr(x.c.mois)+' · '+fmt(x.vendus)+' vendus</div></div><b>'+F(x.recette)+'</b></div></summary><div class="inner">';
+    h+='<table><tr><th>Ticket</th><th>Avant</th><th>+Ajout</th><th>Reste</th><th>Vendus</th></tr>';
+    x.lignes.forEach(function(l){h+='<tr><td>'+typeLabel(l.t,l.prix)+'</td><td>'+fmt(l.prev)+'</td><td>'+fmt(l.add)+'</td><td>'+fmt(l.r)+'</td><td'+(l.v<0?' class="neg"':'')+'><b>'+fmt(l.v)+'</b></td></tr>';});
+    h+='</table><div class="sum"><div class="row"><span>Recette</span><b>'+F(x.recette)+'</b></div><div class="row"><span>Commission ('+x.pct+' %)</span><span>'+F(x.com)+'</span></div><div class="row"><span>Net à verser</span><b>'+F(x.net)+'</b></div></div>';
+    h+='<button class="btn sm red" style="margin-top:8px" onclick="App.del(\'comptages\','+q(x.c.id)+')">Supprimer ce comptage</button></div></details>';
+  });
+  h+='</div>';
+  // Ajouts
+  var aj=D.ajouts.filter(function(a){return a.siteId===id;}).sort(byKey).reverse();
+  h+='<div class="card"><h2>Tickets ajoutés</h2>';
+  if(!aj.length)h+='<div class="mu">Aucun ajout.</div>';
+  aj.slice(0,30).forEach(function(a){var t=typeOf(a.typeId);h+='<div class="row"><div>'+dfr(a.date)+'<div class="mu">'+(t?typeLabel(t):'?')+(a.note?' · '+esc(a.note):'')+'</div></div><div class="r"><b>+'+fmt(a.qte)+'</b> <button class="btn sm gry" onclick="App.del(\'ajouts\','+q(a.id)+')">✕</button></div></div>';});
+  h+='</div>';
+  // Versements
+  var vs=D.versements.filter(function(v){return v.siteId===id;}).sort(function(a,b){return a.date<b.date?1:-1;});
+  h+='<div class="card"><h2>Versements de l\'agent</h2>';
+  if(!vs.length)h+='<div class="mu">Aucun versement.</div>';
+  vs.slice(0,30).forEach(function(v){h+='<div class="row"><div>'+dfr(v.date)+(v.note?'<div class="mu">'+esc(v.note)+'</div>':'')+'</div><div class="r"><b>'+F(v.montant)+'</b> <button class="btn sm gry" onclick="App.del(\'versements\','+q(v.id)+')">✕</button></div></div>';});
+  h+='</div>';
+  // Historique abonnements
+  var abs=D.abos.filter(function(a){return a.siteId===id;}).sort(function(a,b){return a.datePaiement<b.datePaiement?1:-1;});
+  if(abs.length){
+    h+='<div class="card"><h2>Historique internet</h2>';
+    abs.forEach(function(a){h+='<div class="row"><div>Payé le '+dfr(a.datePaiement)+'<div class="mu">'+esc(a.fournisseur||'')+' · jusqu\'au '+dfr(a.dateExpiration)+'</div></div><div class="r"><b>'+F(a.montant)+'</b> <button class="btn sm gry" onclick="App.del(\'abos\','+q(a.id)+')">✕</button></div></div>';});
+    h+='</div>';
+  }
+  h+='<button class="btn red full" onclick="App.delSite('+q(id)+')">Supprimer le site</button>';
+  return h;
+}
+function siteOptions(sel,withGeneral){
+  var h=withGeneral?'<option value=""'+(sel===''?' selected':'')+'>Général (tous les sites)</option>':'';
+  D.sites.forEach(function(s){h+='<option value="'+s.id+'"'+(s.id===sel?' selected':'')+'>'+esc(s.nom)+'</option>';});
+  return h;
+}
+function vDep(){
+  var m=S.depMois,h='';
+  h+='<button class="btn full" style="margin-bottom:12px" onclick="App.formDep()">+ Ajouter une dépense</button>';
+  h+='<div class="card"><label style="margin-top:0">Mois</label><input type="month" value="'+m+'" onchange="App.setDepMois(this.value)"></div>';
+  var l=D.depenses.filter(function(d){return d.date.slice(0,7)===m;}).sort(function(a,b){return a.date<b.date?1:-1;});
+  var tot=0;l.forEach(function(d){tot+=d.montant;});
+  h+='<div class="card"><h2>Total <span>'+F(tot)+'</span></h2>';
+  if(!l.length)h+='<div class="mu">Aucune dépense ce mois.</div>';
+  l.forEach(function(d){h+='<div class="row"><div>'+esc(d.cat)+' · '+esc(siteName(d.siteId))+'<div class="mu">'+dfr(d.date)+(d.note?' · '+esc(d.note):'')+'</div></div><div class="r"><b>'+F(d.montant)+'</b> <button class="btn sm gry" onclick="App.del(\'depenses\','+q(d.id)+')">✕</button></div></div>';});
+  h+='</div>';
+  return h;
+}
+function vRap(){
+  var m=S.mois,r=monthReport(m),h='';
+  h+='<div class="card"><label style="margin-top:0">Mois</label><input type="month" value="'+m+'" onchange="App.setMois(this.value)"></div>';
+  h+='<div class="card"><h2>Total '+mfr(m)+'</h2>';
+  h+='<div class="row"><span>Tickets vendus</span><b>'+fmt(r.tot.vendus)+'</b></div>';
+  h+='<div class="row"><span>Recette</span><b>'+F(r.tot.recette)+'</b></div>';
+  h+='<div class="row"><span>Commissions agents</span><span>−'+F(r.tot.com)+'</span></div>';
+  h+='<div class="row"><span>Abonnements internet</span><span>−'+F(r.tot.abo)+'</span></div>';
+  h+='<div class="row"><span>Dépenses</span><span>−'+F(r.tot.dep)+'</span></div>';
+  h+='<div class="row"><span><b>Bénéfice</b></span><span class="big'+(r.tot.benef<0?' neg':'')+'">'+F(r.tot.benef)+'</span></div>';
+  h+='<div class="grid2" style="margin-top:10px"><button class="btn" onclick="App.shareReport()">Partager</button><a class="btn sec" href="https://wa.me/?text='+encodeURIComponent(reportText(m))+'" target="_blank">WhatsApp</a></div></div>';
+  r.rows.forEach(function(x){
+    h+='<div class="card"><h2>'+esc(x.site.nom)+'<span class="'+(x.benef<0?'neg':'')+'">'+F(x.benef)+'</span></h2>';
+    h+='<div class="row"><span>Vendus</span><span>'+fmt(x.vendus)+'</span></div>';
+    h+='<div class="row"><span>Recette</span><span>'+F(x.recette)+'</span></div>';
+    h+='<div class="row"><span>Commission</span><span>−'+F(x.com)+'</span></div>';
+    h+='<div class="row"><span>Internet</span><span>−'+F(x.abo)+'</span></div>';
+    h+='<div class="row"><span>Dépenses</span><span>−'+F(x.dep)+'</span></div>';
+    h+='<div class="row"><span class="mu">Versé par l\'agent ce mois</span><span class="mu">'+F(x.verse)+'</span></div></div>';
+  });
+  if(r.g.abo||r.g.dep)h+='<div class="card"><h2>Général</h2><div class="row"><span>Internet</span><span>−'+F(r.g.abo)+'</span></div><div class="row"><span>Dépenses</span><span>−'+F(r.g.dep)+'</span></div></div>';
+  h+='<div class="hint" style="padding:0 4px">La recette compte les comptages enregistrés pour ce mois. L\'internet et les dépenses comptent selon leur date de paiement.</div>';
+  return h;
+}
+function vReg(){
+  var h='',lb=D.cfg.lastBackup;
+  h+='<div class="card"><h2>Sauvegarde</h2><div class="mu">Dernière sauvegarde : '+(lb?dfr(lb):'jamais')+'</div>';
+  h+='<div class="hint">Enregistrez le fichier dans Fichiers ou iCloud Drive. Si le téléphone est changé ou effacé, vous pourrez tout restaurer.</div>';
+  h+='<div class="grid2" style="margin-top:10px"><button class="btn" onclick="App.exportData()">💾 Sauvegarder</button><button class="btn sec" onclick="document.getElementById(\'importFile\').click()">📂 Restaurer</button></div></div>';
+  h+='<div class="card"><h2>Installer sur iPhone</h2><div class="mu">1. Ouvrez ce lien dans Safari.<br>2. Touchez le bouton Partager.<br>3. Choisissez « Sur l\'écran d\'accueil ».<br>4. Ouvrez toujours l\'application depuis cette icône : Safari garde ses données à part.</div></div>';
+  var size=0;try{size=(localStorage.getItem(KEY)||'').length;}catch(e){}
+  h+='<div class="card"><h2>Informations</h2><div class="row"><span>Sites</span><b>'+D.sites.length+'</b></div><div class="row"><span>Comptages</span><b>'+D.comptages.length+'</b></div><div class="row"><span>Taille des données</span><b>'+Math.ceil(size/1024)+' Ko</b></div></div>';
+  h+='<button class="btn red full" onclick="App.resetAll()">Tout effacer</button>';
+  return h;
+}
+
+/* ---------- Feuille (formulaires) ---------- */
+function open(h){var s=document.getElementById('sheet');s.innerHTML=h;s.scrollTop=0;document.getElementById('sheetBg').style.display='block';requestAnimationFrame(function(){s.classList.add('open');});}
+function close(){document.getElementById('sheet').classList.remove('open');document.getElementById('sheetBg').style.display='none';}
+function acts(saveFn,extra){return '<div class="acts"><button class="btn gry" onclick="App.close()">Annuler</button><button class="btn" onclick="'+saveFn+'">Enregistrer</button></div>'+(extra||'');}
+
+function formSite(id){
+  var s=id?site(id):{nom:'',agent:'',tel:'',com:15};
+  var h='<h3>'+(id?'Modifier le site':'Nouveau site')+'</h3>';
+  h+='<label>Nom du site</label><input id="f_nom" value="'+esc(s.nom)+'" placeholder="ex. Marché Adawlato">';
+  h+='<label>Nom de l\'agent</label><input id="f_agent" value="'+esc(s.agent)+'">';
+  h+='<label>Téléphone de l\'agent</label><input id="f_tel" type="tel" value="'+esc(s.tel)+'" placeholder="90 00 00 00">';
+  h+='<label>Commission de l\'agent (%)</label><input id="f_com" type="number" inputmode="decimal" value="'+s.com+'">';
+  if(id)h+='<div class="hint">Un changement de commission s\'applique aux prochains comptages seulement.</div>';
+  h+=acts('App.saveSite('+(id?q(id):'null')+')');
+  open(h);
+}
+function saveSite(id){
+  var nom=val('f_nom').trim(),com=num(val('f_com'));
+  if(!nom)return alert('Indiquez le nom du site.');
+  if(isNaN(com)||com<0||com>100)return alert('Commission invalide.');
+  if(id){var s=site(id);s.nom=nom;s.agent=val('f_agent').trim();s.tel=val('f_tel').trim();s.com=com;}
+  else{var n={id:uid(),nom:nom,agent:val('f_agent').trim(),tel:val('f_tel').trim(),com:com};D.sites.push(n);S.tab='sites';S.site=n.id;}
+  save();close();render();toast('Site enregistré');
+}
+function formType(siteId,id){
+  var t=id?typeOf(id):{prix:'',duree:'',seuil:''};
+  var h='<h3>'+(id?'Modifier le ticket':'Nouveau type de ticket')+'</h3><div class="mu">'+esc(siteName(siteId))+'</div>';
+  h+='<label>Prix (F CFA)</label><input id="f_prix" type="number" inputmode="numeric" value="'+t.prix+'" placeholder="ex. 200">';
+  h+='<label>Durée (optionnel)</label><input id="f_duree" value="'+esc(t.duree)+'" placeholder="ex. 24 h, 1 semaine, 5 Go">';
+  h+='<label>Alerte quand le stock descend à (optionnel)</label><input id="f_seuil" type="number" inputmode="numeric" value="'+(t.seuil||'')+'" placeholder="ex. 20">';
+  if(id)h+='<div class="hint">Les anciens comptages gardent le prix de l\'époque.</div>';
+  h+=acts('App.saveType('+q(siteId)+','+(id?q(id):'null')+')');
+  if(id)h+='<button class="btn red full" style="margin-top:10px" onclick="App.delType('+q(id)+')">Supprimer ce type</button>';
+  open(h);
+}
+function saveType(siteId,id){
+  var prix=num(val('f_prix')),seuil=num(val('f_seuil'));
+  if(isNaN(prix)||prix<=0)return alert('Prix invalide.');
+  if(isNaN(seuil)||seuil<0)seuil=0;
+  if(id){var t=typeOf(id);t.prix=prix;t.duree=val('f_duree').trim();t.seuil=seuil;}
+  else D.types.push({id:uid(),siteId:siteId,prix:prix,duree:val('f_duree').trim(),seuil:seuil});
+  save();close();render();toast('Ticket enregistré');
+}
+function delType(id){
+  var used=D.ajouts.some(function(a){return a.typeId===id;})||D.comptages.some(function(c){return c.restes&&c.restes[id]!=null;});
+  if(used)return alert('Ce ticket a un historique (ajouts ou comptages). Supprimez d\'abord cet historique, ou gardez-le.');
+  if(!confirm('Supprimer ce type de ticket ?'))return;
+  D.types=D.types.filter(function(t){return t.id!==id;});save();close();render();
+}
+function formAjout(siteId){
+  var ts=typesOf(siteId);
+  if(!ts.length){alert('Ajoutez d\'abord un type de ticket (prix).');return formType(siteId);}
+  var h='<h3>Ajouter des tickets</h3><div class="mu">'+esc(siteName(siteId))+'</div>';
+  h+='<label>Date</label><input id="f_date" type="date" value="'+today()+'">';
+  h+='<label>Quantité ajoutée par prix</label><table>';
+  ts.forEach(function(t){h+='<tr><td>'+typeLabel(t)+'</td><td><input class="cnt" id="q_'+t.id+'" type="number" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td></tr>';});
+  h+='</table><label>Note (optionnel)</label><input id="f_note" placeholder="ex. lot généré sur le routeur">';
+  h+=acts('App.saveAjout('+q(siteId)+')');
+  open(h);
+}
+function saveAjout(siteId){
+  var d=val('f_date')||today(),n=0,base=Date.now(),note=val('f_note').trim();
+  var ts=typesOf(siteId),bad=false,rows=[];
+  ts.forEach(function(t){var v=val('q_'+t.id);if(v==='')return;var x=num(v);if(isNaN(x)||x<0||x!==Math.floor(x)){bad=true;return;}if(x>0)rows.push({t:t,x:x});});
+  if(bad)return alert('Quantité invalide.');
+  if(!rows.length)return alert('Indiquez au moins une quantité.');
+  rows.forEach(function(r){D.ajouts.push({id:uid(),ts:base+n,siteId:siteId,typeId:r.t.id,date:d,qte:r.x,note:note});n++;});
+  save();close();render();toast(n+' ajout(s) enregistré(s)');
+}
+
+var CPT=null;
+function lastCount(siteId){var c=compute(siteId);return c.counts.length?c.counts[c.counts.length-1]:null;}
+function expectedAt(siteId,date){
+  var c=compute(siteId),k=date+'|'+(10000000000000+Date.now()),e={};
+  c.types.forEach(function(t){e[t.id]=c.rest[t.id]||0;});
+  c.pending.forEach(function(a){if(key(a)<=k)e[a.typeId]=(e[a.typeId]||0)+a.qte;});
+  return e;
+}
+function defaultMois(date){var day=+date.slice(8,10);return day<=10?prevMonth(date.slice(0,7)):date.slice(0,7);}
+function formComptage(siteId){
+  var ts=typesOf(siteId);
+  if(!ts.length){alert('Ajoutez d\'abord un type de ticket (prix).');return formType(siteId);}
+  var s=site(siteId),d=today(),lc=lastCount(siteId);
+  CPT={siteId:siteId,com:s.com};
+  var h='<h3>Comptage des tickets</h3><div class="mu">'+esc(s.nom)+(lc?' · dernier comptage le '+dfr(lc.c.date):'')+'</div>';
+  h+='<div class="grid2"><div><label>Date du comptage</label><input id="f_date" type="date" value="'+d+'" onchange="App.cptDate()"></div>';
+  h+='<div><label>Ventes du mois de</label><input id="f_mois" type="month" value="'+defaultMois(d)+'"></div></div>';
+  h+='<label>Comptez les tickets qui RESTENT</label><table><tr><th>Ticket</th><th>Prévu</th><th>Reste</th><th>Vendus</th></tr>';
+  ts.forEach(function(t){h+='<tr><td>'+typeLabel(t)+'</td><td id="e_'+t.id+'"></td><td><input class="cnt" style="width:72px" id="r_'+t.id+'" type="number" inputmode="numeric" pattern="[0-9]*" oninput="App.cptCalc()"></td><td id="v_'+t.id+'"></td></tr>';});
+  h+='</table><div class="hint">« Prévu » = reste du dernier comptage + tickets ajoutés depuis.</div>';
+  h+='<div class="sum"><div class="row"><span>Recette</span><b id="s_rec">0 F</b></div><div class="row"><span>Commission agent ('+s.com+' %)</span><span id="s_com">0 F</span></div><div class="row"><span>Net à verser par l\'agent</span><b id="s_net">0 F</b></div></div>';
+  h+=acts('App.saveComptage()');
+  open(h);
+  cptDate();
+}
+function cptDate(){
+  var d=val('f_date')||today();
+  CPT.exp=expectedAt(CPT.siteId,d);
+  document.getElementById('f_mois').value=defaultMois(d);
+  typesOf(CPT.siteId).forEach(function(t){document.getElementById('e_'+t.id).textContent=fmt(CPT.exp[t.id]||0);});
+  cptCalc();
+}
+function cptCalc(){
+  var rec=0;
+  typesOf(CPT.siteId).forEach(function(t){
+    var v=val('r_'+t.id),cell=document.getElementById('v_'+t.id);
+    if(v===''){cell.textContent='';return;}
+    var r=num(v),sold=(CPT.exp[t.id]||0)-r;
+    cell.innerHTML=isNaN(r)?'':'<b'+(sold<0?' class="neg"':'')+'>'+fmt(sold)+'</b>';
+    if(!isNaN(r))rec+=sold*t.prix;
+  });
+  var com=Math.round(rec*CPT.com/100);
+  document.getElementById('s_rec').textContent=F(rec);
+  document.getElementById('s_com').textContent=F(com);
+  document.getElementById('s_net').textContent=F(rec-com);
+}
+function saveComptage(){
+  var siteId=CPT.siteId,d=val('f_date')||today(),m=val('f_mois')||defaultMois(d);
+  var lc=lastCount(siteId);
+  if(lc&&d<lc.c.date)return alert('La date doit être le '+dfr(lc.c.date)+' ou après (date du dernier comptage).');
+  var restes={},prix={},missing=false,bad=false,neg=[];
+  typesOf(siteId).forEach(function(t){
+    var e=CPT.exp[t.id]||0,v=val('r_'+t.id);
+    if(v===''){if(e===0){restes[t.id]=0;prix[t.id]=t.prix;return;}missing=true;return;}
+    var r=num(v);if(isNaN(r)||r<0||r!==Math.floor(r)){bad=true;return;}
+    restes[t.id]=r;prix[t.id]=t.prix;if(r>e)neg.push(typeLabel(t));
+  });
+  if(bad)return alert('Un nombre est invalide.');
+  if(missing)return alert('Indiquez le reste pour chaque ticket (mettez 0 s\'il n\'en reste plus).');
+  if(neg.length&&!confirm('Il reste plus de tickets que prévu pour : '+neg.join(', ').replace(/&amp;/g,'&')+'.\nUn ajout a peut-être été oublié.\n\nEnregistrer quand même ?'))return;
+  D.comptages.push({id:uid(),ts:Date.now(),siteId:siteId,date:d,mois:m,restes:restes,prix:prix,com:CPT.com});
+  save();close();render();toast('Comptage enregistré');
+}
+function formVersement(siteId){
+  var sol=soldeAgent(siteId);
+  var h='<h3>Versement de l\'agent</h3><div class="mu">'+esc(siteName(siteId))+' · reste à verser : '+F(sol)+'</div>';
+  h+='<label>Date</label><input id="f_date" type="date" value="'+today()+'">';
+  h+='<label>Montant reçu (F CFA)</label><input id="f_mt" type="number" inputmode="numeric" value="'+(sol>0?sol:'')+'">';
+  h+='<label>Note (optionnel)</label><input id="f_note" placeholder="ex. Mobile Money">';
+  h+=acts('App.saveVersement('+q(siteId)+')');
+  open(h);
+}
+function saveVersement(siteId){
+  var mt=num(val('f_mt'));
+  if(isNaN(mt)||mt<=0)return alert('Montant invalide.');
+  D.versements.push({id:uid(),siteId:siteId,date:val('f_date')||today(),montant:mt,note:val('f_note').trim()});
+  save();close();render();toast('Versement enregistré');
+}
+function formAbo(siteId){
+  var last=latestAbo(siteId),t=today();
+  var start=(last&&last.dateExpiration>t)?last.dateExpiration:t;
+  var h='<h3>Abonnement internet</h3>';
+  h+='<label>Site</label><select id="f_site">'+siteOptions(siteId,true)+'</select>';
+  h+='<label>Fournisseur / forfait</label><input id="f_four" value="'+esc(last?last.fournisseur:'')+'" placeholder="ex. Togocom 100 Go">';
+  h+='<label>Montant payé (F CFA)</label><input id="f_mt" type="number" inputmode="numeric" value="'+(last?last.montant:'')+'">';
+  h+='<label>Date de paiement</label><input id="f_dp" type="date" value="'+t+'">';
+  h+='<label>Valable jusqu\'au</label><input id="f_de" type="date" value="'+addMonth(start)+'">';
+  h+='<div class="grid2" style="margin-top:6px"><button class="btn sm gry" onclick="App.aboPlus(7)">+1 semaine</button><button class="btn sm gry" onclick="App.aboPlus(0)">+1 mois</button></div>';
+  if(last&&last.dateExpiration>t)h+='<div class="hint">L\'abonnement actuel court jusqu\'au '+dfr(last.dateExpiration)+'. La nouvelle date part de là.</div>';
+  h+=acts('App.saveAbo()');
+  open(h);
+}
+function aboPlus(days){var e=document.getElementById('f_de');var b=e.value||today();e.value=days?addDays(b,days):addMonth(b);}
+function saveAbo(){
+  var mt=num(val('f_mt')),dp=val('f_dp'),de=val('f_de');
+  if(isNaN(mt)||mt<0)return alert('Montant invalide.');
+  if(!dp||!de)return alert('Indiquez les dates.');
+  if(de<dp)return alert('La date de fin est avant la date de paiement.');
+  var a={id:uid(),siteId:val('f_site'),fournisseur:val('f_four').trim(),montant:mt,datePaiement:dp,dateExpiration:de};
+  D.abos.push(a);save();render();
+  open('<h3>Abonnement enregistré ✅</h3><div class="mu">'+esc(siteName(a.siteId))+' · jusqu\'au '+dfr(de)+'</div><p>Voulez-vous un rappel dans le Calendrier de l\'iPhone ? Il vous préviendra 3 jours avant, puis la veille.</p><button class="btn full" onclick="App.calendar('+q(a.id)+')">📅 Ajouter au calendrier</button><button class="btn gry full" style="margin-top:8px" onclick="App.close()">Plus tard</button>');
+}
+function formDep(){
+  var h='<h3>Nouvelle dépense</h3>';
+  h+='<label>Site</label><select id="f_site">'+siteOptions(S.site||'',true)+'</select>';
+  h+='<label>Catégorie</label><select id="f_cat">'+CATS.map(function(c){return '<option>'+c+'</option>';}).join('')+'</select>';
+  h+='<label>Montant (F CFA)</label><input id="f_mt" type="number" inputmode="numeric">';
+  h+='<label>Date</label><input id="f_date" type="date" value="'+today()+'">';
+  h+='<label>Note (optionnel)</label><input id="f_note">';
+  h+=acts('App.saveDep()');
+  open(h);
+}
+function saveDep(){
+  var mt=num(val('f_mt'));
+  if(isNaN(mt)||mt<=0)return alert('Montant invalide.');
+  D.depenses.push({id:uid(),siteId:val('f_site'),cat:val('f_cat'),montant:mt,date:val('f_date')||today(),note:val('f_note').trim()});
+  save();close();render();toast('Dépense enregistrée');
+}
+
+/* ---------- Suppressions ---------- */
+var DEL_MSG={comptages:'Supprimer ce comptage ? Les ventes seront recalculées.',ajouts:'Supprimer cet ajout de tickets ?',versements:'Supprimer ce versement ?',abos:'Supprimer cet abonnement ?',depenses:'Supprimer cette dépense ?'};
+function del(coll,id){
+  if(!confirm(DEL_MSG[coll]))return;
+  D[coll]=D[coll].filter(function(x){return x.id!==id;});save();render();toast('Supprimé');
+}
+function delSite(id){
+  var s=site(id);
+  if(!confirm('Supprimer le site « '+s.nom+' » et TOUT son historique ?'))return;
+  if(prompt('Tapez SUPPRIMER pour confirmer')!=='SUPPRIMER')return;
+  D.sites=D.sites.filter(function(x){return x.id!==id;});
+  ['types','ajouts','comptages','abos','depenses','versements'].forEach(function(k){D[k]=D[k].filter(function(x){return x.siteId!==id;});});
+  S.site=null;save();render();toast('Site supprimé');
+}
+function resetAll(){
+  if(!confirm('Effacer TOUTES les données ? Faites une sauvegarde avant.'))return;
+  if(prompt('Tapez EFFACER pour confirmer')!=='EFFACER')return;
+  D=blank();save();S.site=null;S.tab='home';render();
+}
+
+/* ---------- Fichiers : partage, sauvegarde, calendrier ---------- */
+function shareFile(fname,text,mime){
+  var file=null;try{file=new File([text],fname,{type:mime});}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){
+    return navigator.share({files:[file],title:fname}).then(function(){return true;},function(e){return e&&e.name==='AbortError'?false:fallback();});
+  }
+  return Promise.resolve(fallback());
+  function fallback(){
+    var url=URL.createObjectURL(new Blob([text],{type:mime}));
+    var a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(url);a.remove();},3000);return true;
+  }
+}
+function exportData(){
+  var txt=JSON.stringify(D);
+  shareFile('wifizone-sauvegarde-'+today()+'.json',txt,'application/json').then(function(ok){
+    if(ok){D.cfg.lastBackup=today();save();render();toast('Sauvegarde créée');}
+  });
+}
+function doImport(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var x=JSON.parse(rd.result);
+      if(!x||!Array.isArray(x.sites)||!Array.isArray(x.comptages))throw new Error('format');
+      if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+x.sites.length+' site(s)) ?'))return;
+      D=x;var b=blank();for(var k in b){if(!(k in D))D[k]=b[k];}
+      save();S.site=null;S.tab='home';render();toast('Données restaurées');
+    }catch(e){alert('Ce fichier n\'est pas une sauvegarde Wifi Zone valide.');}
+    inp.value='';
+  };
+  rd.readAsText(f);
+}
+function calendar(aboId){
+  var a=null;D.abos.forEach(function(x){if(x.id===aboId)a=x;});if(!a)return;
+  var n=siteName(a.siteId),dt=a.dateExpiration.replace(/-/g,''),end=addDays(a.dateExpiration,1).replace(/-/g,'');
+  var stamp=new Date().toISOString().replace(/[-:]/g,'').split('.')[0]+'Z';
+  var lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//WifiZone//FR','CALSCALE:GREGORIAN','BEGIN:VEVENT',
+    'UID:'+a.id+'@wifizone','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+dt,'DTEND;VALUE=DATE:'+end,
+    'SUMMARY:Renouveler internet - '+n,
+    'DESCRIPTION:'+(a.fournisseur?a.fournisseur+' - ':'')+fmt(a.montant)+' F. Expire ce jour.',
+    'BEGIN:VALARM','TRIGGER:-P3D','ACTION:DISPLAY','DESCRIPTION:Internet '+n+' expire dans 3 jours','END:VALARM',
+    'BEGIN:VALARM','TRIGGER:-PT15H','ACTION:DISPLAY','DESCRIPTION:Internet '+n+' expire demain','END:VALARM',
+    'END:VEVENT','END:VCALENDAR'];
+  shareFile('rappel-internet-'+n.replace(/[^A-Za-z0-9]+/g,'-')+'.ics',lines.join('\r\n'),'text/calendar');
+  close();
+}
+function shareReport(){
+  var t=reportText(S.mois);
+  if(navigator.share)navigator.share({text:t}).catch(function(){});
+  else if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){toast('Rapport copié');});
+}
+
+/* ---------- API publique ---------- */
+window.App={
+  tab:function(t){S.tab=t;if(t!=='sites')S.site=null;else S.site=null;render();window.scrollTo(0,0);},
+  back:function(){S.site=null;render();},
+  openSite:function(id){S.tab='sites';S.site=id;render();window.scrollTo(0,0);},
+  setMois:function(m){if(m){S.mois=m;render();}},
+  setDepMois:function(m){if(m){S.depMois=m;render();}},
+  close:close,formSite:formSite,saveSite:saveSite,formType:formType,saveType:saveType,delType:delType,
+  formAjout:formAjout,saveAjout:saveAjout,formComptage:formComptage,cptDate:cptDate,cptCalc:cptCalc,saveComptage:saveComptage,
+  formVersement:formVersement,saveVersement:saveVersement,formAbo:formAbo,aboPlus:aboPlus,saveAbo:saveAbo,
+  formDep:formDep,saveDep:saveDep,del:del,delSite:delSite,resetAll:resetAll,
+  exportData:exportData,doImport:doImport,calendar:calendar,shareReport:shareReport,
+  _compute:compute,_monthReport:monthReport,_data:function(){return D;}
+};
+
+load();render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+})();
+</script>
+</body>
+</html>
